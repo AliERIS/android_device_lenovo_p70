@@ -1,0 +1,2 @@
+# Updated for Android 9 hal_wifi_hostapd_default
+dontaudit hal_wifi_hostapd_default kernel:system module_request;

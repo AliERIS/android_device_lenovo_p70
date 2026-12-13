@@ -1,0 +1,6 @@
+*.orig
+*.rej
+*.bak
+*.swp
+*~
+.DS_Store
