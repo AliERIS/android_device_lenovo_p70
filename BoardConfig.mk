@@ -32,8 +32,10 @@ BOARD_PROTECT1IMAGE_PARTITION_SIZE := 10485760
 BOARD_PROTECT2IMAGE_PARTITION_SIZE := 10485760
 BOARD_SYSTEMIMAGE_PARTITION_SIZE := 2147483648
 BOARD_CACHEIMAGE_PARTITION_SIZE := 444596224
+BOARD_CACHEIMAGE_FILE_SYSTEM_TYPE := ext4
 BOARD_USERDATAIMAGE_PARTITION_SIZE := 12890669056
 BOARD_FLASH_BLOCK_SIZE := 131072
+BOARD_ROOT_EXTRA_FOLDERS := protect_f protect_s persist custom
 
 BOARD_HAS_LARGE_FILESYSTEM := true
 TARGET_USERIMAGES_USE_EXT4 := true
@@ -63,7 +65,6 @@ TARGET_CPU_SMP := true
 # Kernel
 TARGET_KERNEL_ARCH := arm64
 TARGET_KERNEL_HEADER_ARCH := arm64
-TARGET_KERNEL_CROSS_COMPILE_PREFIX := aarch64-linux-android-
 BOARD_KERNEL_IMAGE_NAME := Image.gz-dtb
 TARGET_KERNEL_CONFIG := P70_pie_defconfig
 TARGET_KERNEL_SOURCE := kernel/lenovo/p70
@@ -89,6 +90,7 @@ TARGET_RECOVERY_FSTAB := $(LOCAL_PATH)/rootdir/recovery.fstab
 TARGET_CPU_MEMCPY_OPT_DISABLE := true
 
 # MTK Hardware
+USE_XML_AUDIO_POLICY_CONF := 1
 BOARD_USES_MTK_HARDWARE := true
 BOARD_USES_LEGACY_MTK_AV_BLOB := true
 USE_CAMERA_STUB := true
@@ -146,10 +148,23 @@ BOARD_SEPOLICY_DIRS += \
 # Non-Treble legacy vendor layout
 PRODUCT_FULL_TREBLE_OVERRIDE := false
 TARGET_USES_LEGACY_ADB_INTERFACE := true
+OVERRIDE_TARGET_FLATTEN_APEX := true
 
-# Shims for Oreo camera & GPS blobs
+# Shims for Oreo/Pie blobs on Android 10
 TARGET_LD_SHIM_LIBS := \
     /system/lib/libcam.utils.sensorlistener.so|libsensor.so:\
+    /system/lib64/libcam.utils.sensorlistener.so|libsensor.so:\
     /system/lib/libcam_utils.so|libutilscallstack.so:\
+    /system/lib64/libcam_utils.so|libutilscallstack.so:\
     /system/lib/libcam.device1.so|libcam.client.so:\
+    /system/lib/hw/gralloc.mt6752.so|libutilscallstack.so:\
+    /system/lib64/hw/gralloc.mt6752.so|libutilscallstack.so:\
+    /system/vendor/lib/egl/libGLES_mali.so|libutilscallstack.so:\
+    /system/vendor/lib64/egl/libGLES_mali.so|libutilscallstack.so:\
+    /system/lib/libaudiocomponentengine.so|libutilscallstack.so:\
+    /system/lib64/libaudiocomponentengine.so|libutilscallstack.so:\
+    /system/lib/hw/audio.primary.mt6752.so|libaudioclient.so:\
+    /system/lib64/hw/audio.primary.mt6752.so|libaudioclient.so:\
+    /system/lib/libmtkplayer.so|libaudioclient.so:\
+    /system/lib64/libmtkplayer.so|libaudioclient.so:\
     /system/bin/mtk_agpsd|libshim_icu58.so

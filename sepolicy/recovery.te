@@ -93,7 +93,7 @@ allow recovery self:capability sys_boot;
 # Operation : Migration 
 # Purpose : FOTA upgrade
 # allow recovery app_data_file:dir { write create add_name };
-allow recovery app_data_file:dir { read open };
+# allow recovery app_data_file:dir { read open };
 #allow recovery app_data_file:file { read write create open };
 #allow recovery mobicore_data_file:dir { write remove_name search add_name };
 #allow recovery mobicore_data_file:file { rename setattr read create write getattr unlink open };
@@ -108,8 +108,6 @@ allow recovery mobicore_data_file:dir { read open };
 # Date : WK15.13
 # Operation : UT
 # Purpose : Nand device policy
-allow recovery mtd_device:dir search;
-allow recovery mtd_device:chr_file { read write open ioctl getattr };
 allow recovery self:capability sys_resource;
 
 # Date : WK15.35

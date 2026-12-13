@@ -95,8 +95,6 @@ allow ccci_mdinit mtk_tele_prop:property_service set;
 # Date WK15.13
 # Operation : Migration
 # Purpose : for nand partition access
-allow ccci_mdinit mtd_device:dir search;
-allow ccci_mdinit mtd_device:chr_file { read write open };
 
 # Date : WK15.30
 # Operation : Migration
@@ -107,8 +105,8 @@ allow ccci_mdinit proc_lk_env:file rw_file_perms;
 allow ccci_mdinit sysfs:file { write read open };
 allow ccci_mdinit proc:file { read open ioctl };
 allow ccci_mdinit persist_ril_prop:file { read open getattr };
-allow ccci_mdinit mediatek_prop:file { read open getattr ioctl };
-allow ccci_mdinit mtk_md_prop:file { read open getattr ioctl };
+get_prop(ccci_mdinit, mediatek_prop)
+get_prop(ccci_mdinit, mtk_md_prop)
 #allow ccci_mdinit block_device:blk_file r_file_perms;
 allow ccci_mdinit rootfs:lnk_file { getattr };
 

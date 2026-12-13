@@ -12,10 +12,10 @@ index a9aae0b..46a4a30 100644
      writepid /dev/cpuset/camera-daemon/tasks /dev/stune/top-app/tasks
      rlimit rtprio 10 10
 diff --git a/media/libmedia/Android.bp b/media/libmedia/Android.bp
-index 7ad2505..a6b1fa2 100644
+index 1d33590..70c5ef7 100644
 --- a/media/libmedia/Android.bp
 +++ b/media/libmedia/Android.bp
-@@ -25,6 +25,7 @@ cc_library {
+@@ -34,6 +34,7 @@ cc_library {
          "-Werror",
          "-Wno-error=deprecated-declarations",
          "-Wall",
@@ -23,7 +23,7 @@ index 7ad2505..a6b1fa2 100644
      ],
      shared_libs: ["libutils", "liblog"],
      header_libs: [
-@@ -100,6 +101,7 @@ cc_library_shared {
+@@ -118,6 +119,7 @@ cc_library_shared {
          "-Werror",
          "-Wno-error=deprecated-declarations",
          "-Wall",
@@ -31,7 +31,7 @@ index 7ad2505..a6b1fa2 100644
      ],
  
      sanitize: {
-@@ -127,6 +129,7 @@ cc_library_static {
+@@ -179,6 +181,7 @@ cc_library_shared {
          "-Werror",
          "-Wno-error=deprecated-declarations",
          "-Wall",
@@ -39,15 +39,23 @@ index 7ad2505..a6b1fa2 100644
      ],
  
      sanitize: {
-@@ -188,6 +191,7 @@ cc_library {
-         "MediaResourcePolicy.cpp",
-         "Visualizer.cpp",
+@@ -207,6 +210,7 @@ cc_library_static {
+         "-Werror",
+         "-Wno-error=deprecated-declarations",
+         "-Wall",
++        "-DMTK_HARDWARE",
+     ],
+ 
+     sanitize: {
+@@ -260,6 +264,7 @@ cc_library {
          "StringArray.cpp",
+         "NdkMediaFormatPriv.cpp",
+         "NdkMediaErrorPriv.cpp",
 +        "mtkaudio_stubs.cpp",
      ],
  
      aidl: {
-@@ -246,6 +250,7 @@ cc_library {
+@@ -317,6 +322,7 @@ cc_library {
          "-Werror",
          "-Wno-error=deprecated-declarations",
          "-Wall",
@@ -55,7 +63,7 @@ index 7ad2505..a6b1fa2 100644
      ],
  
      version_script: "exports.lds",
-@@ -312,6 +317,7 @@ cc_library {
+@@ -382,6 +388,7 @@ cc_library_static {
          "-Werror",
          "-Wno-error=deprecated-declarations",
          "-Wall",
@@ -64,7 +72,7 @@ index 7ad2505..a6b1fa2 100644
  
      sanitize: {
 diff --git a/media/libmedia/MediaProfiles.cpp b/media/libmedia/MediaProfiles.cpp
-index aade69a..cc8d006 100644
+index 366d90d..519b298 100644
 --- a/media/libmedia/MediaProfiles.cpp
 +++ b/media/libmedia/MediaProfiles.cpp
 @@ -48,6 +48,9 @@ const MediaProfiles::NameToTagMap MediaProfiles::sAudioEncoderNameMap[] = {
@@ -74,13 +82,13 @@ index aade69a..cc8d006 100644
 +#ifdef MTK_HARDWARE
 +    {"vorbis", AUDIO_ENCODER_VORBIS},
 +#endif
-     {"aaceld", AUDIO_ENCODER_AAC_ELD}
+     {"aaceld", AUDIO_ENCODER_AAC_ELD}, 
+     {"opus",   AUDIO_ENCODER_OPUS}
  };
- 
-@@ -91,6 +94,50 @@ const MediaProfiles::NameToTagMap MediaProfiles::sCamcorderQualityNameMap[] = {
-     {"highspeed720p", CAMCORDER_QUALITY_HIGH_SPEED_720P},
-     {"highspeed1080p", CAMCORDER_QUALITY_HIGH_SPEED_1080P},
-     {"highspeed2160p", CAMCORDER_QUALITY_HIGH_SPEED_2160P},
+@@ -105,6 +108,50 @@ const MediaProfiles::NameToTagMap MediaProfiles::sCamcorderQualityNameMap[] = {
+     {"2k", CAMCORDER_QUALITY_2k},
+     {"timelapseqhd", CAMCORDER_QUALITY_TIME_LAPSE_QHD},
+     {"timelapse2k", CAMCORDER_QUALITY_TIME_LAPSE_2k},
 +
 +#ifdef MTK_HARDWARE
 +    {"mtklow", CAMCORDER_QUALITY_MTK_LOW},
@@ -129,13 +137,13 @@ index aade69a..cc8d006 100644
  
  #if LOG_NDEBUG
 diff --git a/media/libmedia/include/media/MediaProfiles.h b/media/libmedia/include/media/MediaProfiles.h
-index 0feb4f3..48b3ff5 100644
+index 3e8e7c8..47be1f0 100644
 --- a/media/libmedia/include/media/MediaProfiles.h
 +++ b/media/libmedia/include/media/MediaProfiles.h
-@@ -34,7 +34,23 @@ enum camcorder_quality {
-     CAMCORDER_QUALITY_1080P = 6,
-     CAMCORDER_QUALITY_QVGA = 7,
-     CAMCORDER_QUALITY_2160P = 8,
+@@ -38,7 +38,23 @@ enum camcorder_quality {
+     CAMCORDER_QUALITY_4KDCI = 10,
+     CAMCORDER_QUALITY_QHD = 11,
+     CAMCORDER_QUALITY_2k = 12,
 +#ifdef MTK_HARDWARE
 +    CAMCORDER_QUALITY_MTK_LOW              = 108,
 +    CAMCORDER_QUALITY_MTK_MEDIUM           = 109,
@@ -151,15 +159,15 @@ index 0feb4f3..48b3ff5 100644
 +    CAMCORDER_QUALITY_MTK_FINE_4K2K        = 123,
 +    CAMCORDER_QUALITY_LIST_END             = 123,
 +#else
-     CAMCORDER_QUALITY_LIST_END = 8,
+     CAMCORDER_QUALITY_LIST_END = 12,
 +#endif
  
      CAMCORDER_QUALITY_TIME_LAPSE_LIST_START = 1000,
      CAMCORDER_QUALITY_TIME_LAPSE_LOW  = 1000,
-@@ -46,7 +62,23 @@ enum camcorder_quality {
-     CAMCORDER_QUALITY_TIME_LAPSE_1080P = 1006,
-     CAMCORDER_QUALITY_TIME_LAPSE_QVGA = 1007,
-     CAMCORDER_QUALITY_TIME_LAPSE_2160P = 1008,
+@@ -54,7 +70,23 @@ enum camcorder_quality {
+     CAMCORDER_QUALITY_TIME_LAPSE_4KDCI = 1010,
+     CAMCORDER_QUALITY_TIME_LAPSE_QHD = 1011,
+     CAMCORDER_QUALITY_TIME_LAPSE_2k = 1012,
 +#ifdef MTK_HARDWARE
 +    CAMCORDER_QUALITY_MTK_TIME_LAPSE_LOW              = 1108,
 +    CAMCORDER_QUALITY_MTK_TIME_LAPSE_MEDIUM           = 1109,
@@ -175,15 +183,15 @@ index 0feb4f3..48b3ff5 100644
 +    CAMCORDER_QUALITY_MTK_TIME_LAPSE_FINE_4K2K        = 1123,
 +    CAMCORDER_QUALITY_TIME_LAPSE_LIST_END             = 1123,
 +#else
-     CAMCORDER_QUALITY_TIME_LAPSE_LIST_END = 1008,
+     CAMCORDER_QUALITY_TIME_LAPSE_LIST_END = 1012,
 +#endif
  
      CAMCORDER_QUALITY_HIGH_SPEED_LIST_START = 2000,
      CAMCORDER_QUALITY_HIGH_SPEED_LOW  = 2000,
-@@ -55,7 +87,24 @@ enum camcorder_quality {
-     CAMCORDER_QUALITY_HIGH_SPEED_720P = 2003,
-     CAMCORDER_QUALITY_HIGH_SPEED_1080P = 2004,
-     CAMCORDER_QUALITY_HIGH_SPEED_2160P = 2005,
+@@ -66,7 +98,24 @@ enum camcorder_quality {
+     CAMCORDER_QUALITY_HIGH_SPEED_CIF = 2006,
+     CAMCORDER_QUALITY_HIGH_SPEED_VGA = 2007,
+     CAMCORDER_QUALITY_HIGH_SPEED_4KDCI = 2008,
 +#ifdef MTK_HARDWARE
 +    CAMCORDER_QUALITY_MTK_SLOW_MOTION_LIST_START    = 2219,
 +    CAMCORDER_QUALITY_MTK_SLOW_MOTION_LOW           = 2219,
@@ -200,7 +208,7 @@ index 0feb4f3..48b3ff5 100644
 +    CAMCORDER_QUALITY_MTK_SLOW_MOTION_LIST_END      = 2251,
 +    CAMCORDER_QUALITY_HIGH_SPEED_LIST_END           = 2251,
 +#else
-     CAMCORDER_QUALITY_HIGH_SPEED_LIST_END = 2005,
+     CAMCORDER_QUALITY_HIGH_SPEED_LIST_END = 2008,
 +#endif
  };
  
@@ -267,23 +275,20 @@ index 0000000..06a4384
 +void AudioSystem::freeVoiceUnlockDLInstance() {}
 +
 +} // namespace android
-diff --git a/services/camera/libcameraservice/Android.mk b/services/camera/libcameraservice/Android.mk
-index 4686881..c6345ac 100644
---- a/services/camera/libcameraservice/Android.mk
-+++ b/services/camera/libcameraservice/Android.mk
-@@ -101,6 +101,10 @@ LOCAL_EXPORT_C_INCLUDE_DIRS := \
+diff --git a/services/camera/libcameraservice/Android.bp b/services/camera/libcameraservice/Android.bp
+index c4bc0f1..fe69967 100644
+--- a/services/camera/libcameraservice/Android.bp
++++ b/services/camera/libcameraservice/Android.bp
+@@ -132,6 +132,7 @@ cc_library_shared {
+         "-Wextra",
+         "-Werror",
+         "-Wno-ignored-qualifiers",
++        "-DMTK_HARDWARE",
+     ],
  
- LOCAL_CFLAGS += -Wall -Wextra -Werror
- 
-+ifeq ($(BOARD_USES_MTK_HARDWARE),true)
-+    LOCAL_CFLAGS += -DMTK_HARDWARE
-+endif
-+
- ifeq ($(TARGET_HAS_LEGACY_CAMERA_HAL1),true)
-     LOCAL_CFLAGS += -DNO_CAMERA_SERVER
- endif
+     product_variables: {
 diff --git a/services/camera/libcameraservice/api1/CameraClient.cpp b/services/camera/libcameraservice/api1/CameraClient.cpp
-index a5aa474..46e8cb5 100644
+index 40c8e19..93c0723 100644
 --- a/services/camera/libcameraservice/api1/CameraClient.cpp
 +++ b/services/camera/libcameraservice/api1/CameraClient.cpp
 @@ -17,6 +17,7 @@
@@ -294,7 +299,7 @@ index a5aa474..46e8cb5 100644
  #include <cutils/atomic.h>
  #include <cutils/properties.h>
  #include <gui/Surface.h>
-@@ -31,6 +32,13 @@ namespace android {
+@@ -32,6 +33,13 @@ namespace android {
  #define LOG1(...) ALOGD_IF(gLogLevel >= 1, __VA_ARGS__);
  #define LOG2(...) ALOGD_IF(gLogLevel >= 2, __VA_ARGS__);
  
@@ -305,10 +310,10 @@ index a5aa474..46e8cb5 100644
 +};
 +#endif
 +
- static int getCallingPid() {
-     return IPCThreadState::self()->getCallingPid();
- }
-@@ -99,6 +107,9 @@ status_t CameraClient::initialize(sp<CameraProviderManager> manager,
+ CameraClient::CameraClient(const sp<CameraService>& cameraService,
+         const sp<hardware::ICameraClient>& cameraClient,
+         const String16& clientPackageName,
+@@ -95,6 +103,9 @@ status_t CameraClient::initialize(sp<CameraProviderManager> manager,
      // Enable zoom, error, focus, and metadata messages by default
      enableMsgType(CAMERA_MSG_ERROR | CAMERA_MSG_ZOOM | CAMERA_MSG_FOCUS |
                    CAMERA_MSG_PREVIEW_METADATA | CAMERA_MSG_FOCUS_MOVE);
@@ -318,7 +323,7 @@ index a5aa474..46e8cb5 100644
  
      LOG1("CameraClient::initialize X (pid %d, id %d)", callingPid, mCameraId);
      return OK;
-@@ -817,6 +828,10 @@ void CameraClient::disableMsgType(int32_t msgType) {
+@@ -795,6 +806,10 @@ void CameraClient::disableMsgType(int32_t msgType) {
  
  #define CHECK_MESSAGE_INTERVAL 10 // 10ms
  bool CameraClient::lockIfMessageWanted(int32_t msgType) {
@@ -329,7 +334,7 @@ index a5aa474..46e8cb5 100644
      int sleepCount = 0;
      while (mMsgEnabled & msgType) {
          if (mLock.tryLock() == NO_ERROR) {
-@@ -840,6 +855,7 @@ bool CameraClient::lockIfMessageWanted(int32_t msgType) {
+@@ -818,6 +833,7 @@ bool CameraClient::lockIfMessageWanted(int32_t msgType) {
      }
      ALOGW("lockIfMessageWanted(%d): dropped unwanted message", msgType);
      return false;
@@ -337,7 +342,7 @@ index a5aa474..46e8cb5 100644
  }
  
  sp<CameraClient> CameraClient::getClientFromCookie(void* user) {
-@@ -876,6 +892,24 @@ void CameraClient::notifyCallback(int32_t msgType, int32_t ext1,
+@@ -854,6 +870,24 @@ void CameraClient::notifyCallback(int32_t msgType, int32_t ext1,
  
      if (!client->lockIfMessageWanted(msgType)) return;
  
@@ -362,7 +367,7 @@ index a5aa474..46e8cb5 100644
      switch (msgType) {
          case CAMERA_MSG_SHUTTER:
              // ext1 is the dimension of the yuv picture.
-@@ -901,6 +935,42 @@ void CameraClient::dataCallback(int32_t msgType,
+@@ -879,6 +913,42 @@ void CameraClient::dataCallback(int32_t msgType,
          return;
      }
  
@@ -405,7 +410,7 @@ index a5aa474..46e8cb5 100644
      switch (msgType & ~CAMERA_MSG_PREVIEW_METADATA) {
          case CAMERA_MSG_PREVIEW_FRAME:
              client->handlePreviewData(msgType, dataPtr, metadata);
-@@ -981,6 +1051,27 @@ void CameraClient::handleCallbackTimestampBatch(
+@@ -959,6 +1029,27 @@ void CameraClient::handleCallbackTimestampBatch(
      }
  }
  
@@ -434,10 +439,10 @@ index a5aa474..46e8cb5 100644
  void CameraClient::handleShutter(void) {
      if (mPlayShutterSound) {
 diff --git a/services/camera/libcameraservice/api1/CameraClient.h b/services/camera/libcameraservice/api1/CameraClient.h
-index c4ed876..197e0d9 100644
+index 16627cc..5ecf171 100644
 --- a/services/camera/libcameraservice/api1/CameraClient.h
 +++ b/services/camera/libcameraservice/api1/CameraClient.h
-@@ -111,6 +111,11 @@ private:
+@@ -110,6 +110,11 @@ private:
      static void             handleCallbackTimestampBatch(
                                      int32_t msgType, const std::vector<HandleTimestampMessage>&, void* user);
      // handlers for messages

@@ -3,7 +3,6 @@
 # Custom files
 /custom(/.*)?		u:object_r:custom_file:s0
 
-/dev/block/mtd(.*)?     u:object_r:mtd_device:s0
 
 #############################
 # Executables
@@ -215,7 +214,6 @@
 /dev/socket/mnld(/.*)? u:object_r:mnld_socket:s0
 /dev/socket/mtpd(/.*)? u:object_r:mtpd_socket:s0
 /dev/socket/netdiag(/.*)? u:object_r:netdiag_socket:s0
-/dev/socket/netd(/.*)? u:object_r:netd_socket:s0
 /dev/socket/racoon(/.*)? u:object_r:racoon_socket:s0
 /dev/socket/rild2-md2(/.*)? u:object_r:rild2_md2_socket:s0
 /dev/socket/rild2(/.*)? u:object_r:rild2_socket:s0
@@ -290,8 +288,6 @@
 /dev/ttyUSB3         u:object_r:tty_device:s0
 /dev/ttyUSB4         u:object_r:tty_device:s0
 /dev/TV-out(/.*)? u:object_r:TV_out_device:s0
-/dev/ubi_ctrl u:object_r:mtd_device:s0
-/dev/ubi[_0-9]* u:object_r:mtd_device:s0
 /dev/uboot(/.*)? u:object_r:uboot_device:s0
 /dev/uibc(/.*)? u:object_r:uibc_device:s0
 /dev/uinput(/.*)? u:object_r:uinput_device:s0
@@ -372,7 +368,7 @@
 #############################
 # System files
 #
-/system/app/mcRegistry(/.*)? u:object_r:mobicore_data_file:s0
+/system/app/mcRegistry(/.*)? u:object_r:system_file:s0
 /system/bin/6620_launcher u:object_r:mtk_6620_launcher_exec:s0
 /system/bin/stp_dump3 u:object_r:stp_dump3_exec:s0
 /system/bin/aal u:object_r:aal_exec:s0

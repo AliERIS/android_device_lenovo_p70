@@ -1,85 +1,72 @@
-diff --git a/adb/Android.mk b/adb/Android.mk
-index c473ed2..1b40dda 100644
---- a/adb/Android.mk
-+++ b/adb/Android.mk
-@@ -114,6 +114,9 @@ LIBADB_TEST_windows_SRCS := \
- include $(CLEAR_VARS)
- LOCAL_MODULE := libadbd_usb
- LOCAL_CFLAGS := $(LIBADB_CFLAGS) -DADB_HOST=0
-+ifeq ($(TARGET_USES_LEGACY_ADB_INTERFACE),true)
-+LOCAL_CFLAGS += -DLEGACY_ADB_INTERFACE
-+endif
- LOCAL_SRC_FILES := daemon/usb.cpp
- 
- LOCAL_SANITIZE := $(adb_target_sanitize)
-@@ -127,6 +130,9 @@ include $(BUILD_STATIC_LIBRARY)
- include $(CLEAR_VARS)
- LOCAL_MODULE := libadbd
- LOCAL_CFLAGS := $(LIBADB_CFLAGS) -DADB_HOST=0
-+ifeq ($(TARGET_USES_LEGACY_ADB_INTERFACE),true)
-+LOCAL_CFLAGS += -DLEGACY_ADB_INTERFACE
-+endif
- LOCAL_SRC_FILES := \
-     $(LIBADB_SRC_FILES) \
-     adbd_auth.cpp \
-@@ -350,6 +356,10 @@ LOCAL_CFLAGS += -DALLOW_ADBD_DISABLE_VERITY=1
- LOCAL_CFLAGS += -DALLOW_ADBD_ROOT=1
- endif
- 
-+ifeq ($(TARGET_USES_LEGACY_ADB_INTERFACE),true)
-+LOCAL_CFLAGS += -DLEGACY_ADB_INTERFACE
-+endif
-+
- LOCAL_MODULE := adbd
- 
- LOCAL_FORCE_STATIC_EXECUTABLE := true
 diff --git a/adb/adb.h b/adb/adb.h
-index 28a5356..99e29f8 100644
+index 9324cee..97cffcb 100644
 --- a/adb/adb.h
 +++ b/adb/adb.h
-@@ -203,6 +203,9 @@ extern const char* adb_device_banner;
- #define CHUNK_SIZE (64 * 1024)
+@@ -214,6 +214,7 @@ extern const char* adb_device_banner;
+ #define ABB_ARG_DELIMETER ('\0')
  
  #if !ADB_HOST
-+#ifdef LEGACY_ADB_INTERFACE
 +#define USB_ADB_PATH "/dev/android_adb"
-+#endif
  #define USB_FFS_ADB_PATH "/dev/usb-ffs/adb/"
  #define USB_FFS_ADB_EP(x) USB_FFS_ADB_PATH #x
  
+diff --git a/adb/daemon/include/adbd/usb.h b/adb/daemon/include/adbd/usb.h
+index fca3c58..38761b1 100644
+--- a/adb/daemon/include/adbd/usb.h
++++ b/adb/daemon/include/adbd/usb.h
+@@ -47,6 +47,9 @@ struct usb_handle {
+     void (*kick)(usb_handle* h);
+     void (*close)(usb_handle* h);
+ 
++    // Legacy f_adb
++    android::base::unique_fd adb_fd;
++
+     // FunctionFS
+     android::base::unique_fd control;
+     android::base::unique_fd bulk_out;  // "out" from the host's perspective => source for adbd
 diff --git a/adb/daemon/main.cpp b/adb/daemon/main.cpp
-index 49a261f..8061000 100644
+index 8521b5f..832be1d 100644
 --- a/adb/daemon/main.cpp
 +++ b/adb/daemon/main.cpp
-@@ -202,7 +202,11 @@ int adbd_main(int server_port) {
-     drop_privileges(server_port);
- 
+@@ -220,7 +220,8 @@ int adbd_main(int server_port) {
      bool is_usb = false;
-+#ifdef LEGACY_ADB_INTERFACE
-+    if (access(USB_ADB_PATH, F_OK) == 0) {
-+#else
-     if (access(USB_FFS_ADB_EP0, F_OK) == 0) {
-+#endif
+ 
+ #if defined(__ANDROID__)
+-    if (access(USB_FFS_ADB_EP0, F_OK) == 0) {
++    if (access(USB_FFS_ADB_EP0, F_OK) == 0 || access(USB_ADB_PATH, F_OK) == 0 ||
++        access("/dev/android", F_OK) == 0) {
          // Listen on USB.
          usb_init();
          is_usb = true;
 diff --git a/adb/daemon/usb.cpp b/adb/daemon/usb.cpp
-index 7869324..53808be 100644
+index 1abae87..b9def1d 100644
 --- a/adb/daemon/usb.cpp
 +++ b/adb/daemon/usb.cpp
-@@ -60,6 +60,116 @@ using namespace std::chrono_literals;
+@@ -738,6 +738,12 @@ static void usb_ffs_open_thread() {
+ }
  
- static int dummy_fd = -1;
- 
-+#ifdef LEGACY_ADB_INTERFACE
-+static void usb_adb_open_thread(void* x) {
-+    struct usb_handle* usb = (struct usb_handle*)x;
-+    int fd;
+ void usb_init() {
++    if (access(USB_FFS_ADB_EP0, F_OK) != 0 &&
++        (access(USB_ADB_PATH, F_OK) == 0 || access("/dev/android", F_OK) == 0)) {
++        usb_init_legacy();
++        return;
++    }
 +
-+    adb_thread_setname("usb open");
+     bool use_nonblocking = android::base::GetBoolProperty(
+             "persist.adb.nonblocking_ffs",
+             android::base::GetBoolProperty("ro.adb.nonblocking_ffs", true));
+diff --git a/adb/daemon/usb_legacy.cpp b/adb/daemon/usb_legacy.cpp
+index fe80e7d..0b4058e 100644
+--- a/adb/daemon/usb_legacy.cpp
++++ b/adb/daemon/usb_legacy.cpp
+@@ -296,11 +296,134 @@ usb_handle* create_usb_handle(unsigned num_bufs, unsigned io_size) {
+     return h;
+ }
+ 
++static void usb_adb_open_thread(usb_handle* usb) {
++    adb_thread_setname("usb adb open");
 +
 +    while (true) {
-+        // wait until the USB device needs opening
 +        std::unique_lock<std::mutex> lock(usb->lock);
 +        while (!usb->open_new_connection) {
 +            usb->notify.wait(lock);
@@ -87,11 +74,12 @@ index 7869324..53808be 100644
 +        usb->open_new_connection = false;
 +        lock.unlock();
 +
-+        D("[ usb_thread - opening device ]");
++        int fd = -1;
++        D("[ usb_adb_open_thread - opening device ]");
 +        do {
-+            fd = unix_open("/dev/android_adb", O_RDWR);
++            fd = unix_open(USB_ADB_PATH, O_RDWR | O_CLOEXEC);
 +            if (fd < 0) {
-+                fd = unix_open("/dev/android", O_RDWR);
++                fd = unix_open("/dev/android", O_RDWR | O_CLOEXEC);
 +            }
 +            if (fd < 0) {
 +                std::this_thread::sleep_for(1s);
@@ -99,144 +87,197 @@ index 7869324..53808be 100644
 +        } while (fd < 0);
 +        D("[ opening device succeeded ]");
 +
-+        close_on_exec(fd);
-+        usb->fd = fd;
++        usb->adb_fd.reset(fd);
 +
-+        D("[ usb_thread - registering device ]");
-+        register_usb_transport(usb, 0, 0, 1);
++        D("[ usb_adb_open_thread - registering device ]");
++        register_usb_transport(usb, nullptr, nullptr, 1);
 +    }
 +
 +    abort();
 +}
 +
 +static int usb_adb_write(usb_handle* h, const void* data, int len) {
-+    int n;
++    D("about to write (fd=%d, len=%d)", h->adb_fd.get(), len);
 +
-+    D("about to write (fd=%d, len=%d)", h->fd, len);
-+    n = unix_write(h->fd, data, len);
-+    if (n != len) {
-+        D("ERROR: fd = %d, n = %d, errno = %d (%s)", h->fd, n, errno, strerror(errno));
-+        return -1;
++    const char* buf = static_cast<const char*>(data);
++    int orig_len = len;
++    while (len > 0) {
++        int write_len = std::min(4096, len);
++        int n = unix_write(h->adb_fd.get(), buf, write_len);
++        if (n != write_len) {
++            D("ERROR: fd = %d, n = %d, errno = %d (%s)", h->adb_fd.get(), n, errno, strerror(errno));
++            return -1;
++        }
++        if (h->kicked) {
++            D("usb_adb_write finished due to kicked");
++            return -1;
++        }
++        buf += n;
++        len -= n;
 +    }
-+    if (h->kicked) {
-+        D("usb_adb_write finished due to kicked");
-+        return -1;
-+    }
-+    D("[ done fd=%d ]", h->fd);
-+    return 0;
++
++    D("[ done fd=%d ]", h->adb_fd.get());
++    return orig_len;
 +}
 +
-+static int usb_adb_read(usb_handle* h, void* data, int len) {
-+    D("about to read (fd=%d, len=%d)", h->fd, len);
++static int usb_adb_read(usb_handle* h, void* data, int len, bool allow_partial) {
++    D("about to read (fd=%d, len=%d)", h->adb_fd.get(), len);
++
++    char* buf = static_cast<char*>(data);
++    int orig_len = len;
++    int count = 0;
 +    while (len > 0) {
-+        int bytes_to_read = len < 4096 ? len : 4096;
-+        int n = unix_read(h->fd, data, bytes_to_read);
-+        if (n != bytes_to_read) {
-+            D("ERROR: fd = %d, n = %d, errno = %d (%s)", h->fd, n, errno, strerror(errno));
++        int bytes_to_read = std::min(4096, len);
++        int n = unix_read(h->adb_fd.get(), buf, bytes_to_read);
++        if (n < 0 || (!allow_partial && n != bytes_to_read)) {
++            D("ERROR: fd = %d, n = %d, errno = %d (%s)", h->adb_fd.get(), n, errno, strerror(errno));
 +            return -1;
 +        }
 +        if (h->kicked) {
 +            D("usb_adb_read finished due to kicked");
 +            return -1;
 +        }
++        buf += n;
 +        len -= n;
-+        data = ((char*)data) + n;
++        count += n;
++        if (allow_partial && n < bytes_to_read) {
++            orig_len = count;
++            break;
++        }
 +    }
-+    D("[ done fd=%d ]", h->fd);
-+    return 0;
++
++    D("[ done fd=%d ]", h->adb_fd.get());
++    return orig_len;
 +}
 +
 +static void usb_adb_kick(usb_handle* h) {
-+    D("usb_kick");
++    D("usb_adb_kick");
 +    h->kicked = true;
-+    TEMP_FAILURE_RETRY(dup2(dummy_fd, h->fd));
++    TEMP_FAILURE_RETRY(dup2(dummy_fd.get(), h->adb_fd.get()));
 +}
 +
 +static void usb_adb_close(usb_handle* h) {
 +    h->kicked = false;
-+    adb_close(h->fd);
++    h->adb_fd.reset();
 +    h->lock.lock();
 +    h->open_new_connection = true;
 +    h->lock.unlock();
 +    h->notify.notify_one();
 +}
 +
-+static void usb_adb_init() {
++static usb_handle* create_legacy_adb_handle() {
 +    usb_handle* h = new usb_handle();
-+
 +    h->write = usb_adb_write;
 +    h->read = usb_adb_read;
 +    h->kick = usb_adb_kick;
 +    h->close = usb_adb_close;
++    return h;
++}
 +
-+    int fd = unix_open("/dev/android_adb_enable", O_RDWR);
-+    if (fd < 0) {
-+        D("failed to open /dev/android_adb_enable");
-+    } else {
-+        close_on_exec(fd);
+ void usb_init_legacy() {
+-    D("[ usb_init - using legacy FunctionFS ]");
+     dummy_fd.reset(adb_open("/dev/null", O_WRONLY | O_CLOEXEC));
+     CHECK_NE(-1, dummy_fd.get());
+ 
++    if (access(USB_FFS_ADB_EP0, F_OK) != 0 &&
++        (access(USB_ADB_PATH, F_OK) == 0 || access("/dev/android", F_OK) == 0)) {
++        D("[ usb_init - using legacy f_adb ]");
++        // Keep /dev/android_adb_enable open so the legacy f_adb gadget driver stays enabled.
++        static int adb_enable_fd = unix_open("/dev/android_adb_enable", O_RDWR | O_CLOEXEC);
++        if (adb_enable_fd < 0) {
++            D("failed to open /dev/android_adb_enable");
++        }
++        std::thread(usb_adb_open_thread, create_legacy_adb_handle()).detach();
++        return;
 +    }
 +
-+    D("[ usb_init - starting thread ]");
-+    std::thread(usb_adb_open_thread, h).detach();
++    D("[ usb_init - using legacy FunctionFS ]");
+     std::thread(usb_legacy_ffs_open_thread, create_usb_handle(USB_FFS_NUM_BUFS, USB_FFS_BULK_SIZE))
+             .detach();
+ }
+diff --git a/fs_mgr/fs_mgr.cpp b/fs_mgr/fs_mgr.cpp
+index f2d34c7..1411ed8 100644
+--- a/fs_mgr/fs_mgr.cpp
++++ b/fs_mgr/fs_mgr.cpp
+@@ -1773,3 +1773,61 @@ std::string fs_mgr_get_super_partition_name(int slot) {
+     }
+     return LP_METADATA_DEFAULT_PARTITION_NAME;
+ }
++
++struct legacy_fstab_rec {
++    char* blk_device;
++    char* mount_point;
++    char* fs_type;
++};
++
++struct legacy_fstab {
++    int num_entries;
++    struct legacy_fstab_rec* recs;
++    char* fstab_filename;
++};
++
++extern "C" struct legacy_fstab* fs_mgr_read_fstab(const char* fstab_path) {
++    if (!fstab_path) return nullptr;
++    android::fs_mgr::Fstab vec;
++    if (!android::fs_mgr::ReadFstabFromFile(fstab_path, &vec)) {
++        return nullptr;
++    }
++    auto* out = static_cast<legacy_fstab*>(calloc(1, sizeof(legacy_fstab)));
++    if (!out) return nullptr;
++    out->num_entries = static_cast<int>(vec.size());
++    out->recs = static_cast<legacy_fstab_rec*>(calloc(vec.size(), sizeof(legacy_fstab_rec)));
++    if (!out->recs) {
++        free(out);
++        return nullptr;
++    }
++    out->fstab_filename = strdup(fstab_path);
++    for (size_t i = 0; i < vec.size(); ++i) {
++        out->recs[i].blk_device = strdup(vec[i].blk_device.c_str());
++        out->recs[i].mount_point = strdup(vec[i].mount_point.c_str());
++        out->recs[i].fs_type = strdup(vec[i].fs_type.c_str());
++    }
++    return out;
 +}
-+#else
 +
- struct func_desc {
-     struct usb_interface_descriptor intf;
-     struct usb_endpoint_descriptor_no_audio source;
-@@ -530,11 +640,16 @@ static void usb_ffs_init() {
-     D("[ usb_init - starting thread ]");
-     std::thread(usb_ffs_open_thread, h).detach();
- }
-+#endif
- 
- void usb_init() {
-     dummy_fd = adb_open("/dev/null", O_WRONLY);
-     CHECK_NE(dummy_fd, -1);
-+#ifdef LEGACY_ADB_INTERFACE
-+    usb_adb_init();
-+#else
-     usb_ffs_init();
-+#endif
- }
- 
- int usb_write(usb_handle* h, const void* data, int len) {
-diff --git a/adb/daemon/usb.h b/adb/daemon/usb.h
-index 15a7f65..a5904fa 100644
---- a/adb/daemon/usb.h
-+++ b/adb/daemon/usb.h
-@@ -45,6 +45,11 @@ struct usb_handle {
-     void (*kick)(usb_handle* h);
-     void (*close)(usb_handle* h);
- 
-+#ifdef LEGACY_ADB_INTERFACE
-+    // Legacy f_adb
-+    int fd = -1;
-+#endif
++extern "C" struct legacy_fstab_rec* fs_mgr_get_entry_for_mount_point(struct legacy_fstab* fstab,
++                                                                     const char* path) {
++    if (!fstab || !path) return nullptr;
++    for (int i = 0; i < fstab->num_entries; ++i) {
++        if (fstab->recs[i].mount_point && strcmp(fstab->recs[i].mount_point, path) == 0) {
++            return &fstab->recs[i];
++        }
++    }
++    return nullptr;
++}
 +
-     // FunctionFS
-     int control = -1;
-     int bulk_out = -1; /* "out" from the host's perspective => source for adbd */
-diff --git a/gatekeeperd/Android.mk b/gatekeeperd/Android.mk
-index 6d5d1ea..9ec90f1 100644
---- a/gatekeeperd/Android.mk
-+++ b/gatekeeperd/Android.mk
-@@ -39,6 +39,10 @@ LOCAL_SHARED_LIBRARIES := \
- 	libhwbinder \
- 	android.hardware.gatekeeper@1.0 \
- 
-+ifeq ($(strip $(BOARD_USE_SOFT_GATEKEEPER)),true)
-+LOCAL_CFLAGS += -DUSE_SOFT_GATEKEEPER
-+endif
-+
- LOCAL_STATIC_LIBRARIES := libscrypt_static
- LOCAL_C_INCLUDES := external/scrypt/lib/crypto
- LOCAL_INIT_RC := gatekeeperd.rc
++extern "C" void fs_mgr_free_fstab(struct legacy_fstab* fstab) {
++    if (!fstab) return;
++    for (int i = 0; i < fstab->num_entries; ++i) {
++        free(fstab->recs[i].blk_device);
++        free(fstab->recs[i].mount_point);
++        free(fstab->recs[i].fs_type);
++    }
++    free(fstab->recs);
++    free(fstab->fstab_filename);
++    free(fstab);
++}
+diff --git a/gatekeeperd/Android.bp b/gatekeeperd/Android.bp
+index 2b7db79..aa8ce0d 100644
+--- a/gatekeeperd/Android.bp
++++ b/gatekeeperd/Android.bp
+@@ -21,6 +21,7 @@ cc_binary {
+         "-Wextra",
+         "-Werror",
+         "-Wunused",
++        "-DUSE_SOFT_GATEKEEPER",
+     ],
+     srcs: [
+         "SoftGateKeeperDevice.cpp",
 diff --git a/gatekeeperd/gatekeeperd.cpp b/gatekeeperd/gatekeeperd.cpp
-index 5781765..42cf75f 100644
+index 5451819..a2d4661 100644
 --- a/gatekeeperd/gatekeeperd.cpp
 +++ b/gatekeeperd/gatekeeperd.cpp
-@@ -58,7 +58,11 @@ class GateKeeperProxy : public BnGateKeeperService {
+@@ -61,7 +61,11 @@ class GateKeeperProxy : public BnGateKeeperService {
  public:
      GateKeeperProxy() {
          clear_state_if_needed_done = false;
@@ -245,50 +286,47 @@ index 5781765..42cf75f 100644
 +#else
          hw_device = IGatekeeper::getService();
 +#endif
+         is_running_gsi = android::base::GetBoolProperty(android::gsi::kGsiBootedProp, false);
  
          if (hw_device == nullptr) {
-             ALOGW("falling back to software GateKeeper");
 diff --git a/healthd/healthd_mode_charger.cpp b/healthd/healthd_mode_charger.cpp
-index 56a9f86..06cc51c 100644
+index 0e5aa4f..af56be9 100644
 --- a/healthd/healthd_mode_charger.cpp
 +++ b/healthd/healthd_mode_charger.cpp
-@@ -79,6 +79,7 @@ char* locale;
+@@ -85,6 +85,8 @@ char* locale;
  #define LOGW(x...) KLOG_WARNING("charger", x);
  #define LOGV(x...) KLOG_DEBUG("charger", x);
  
 +#define BRIGHTNESS_PATH "/sys/class/leds/lcd-backlight/brightness"
- static constexpr const char* animation_desc_path =
-     "/res/values/charger/animation.txt";
- 
-@@ -293,6 +294,7 @@ static void update_screen_state(charger* charger, int64_t now) {
++
+ // Resources in /product/etc/res overrides resources in /res.
+ // If the device is using the Generic System Image (GSI), resources may exist in
+ // both paths.
+@@ -322,6 +324,7 @@ static void update_screen_state(charger* charger, int64_t now) {
  
  #ifndef CHARGER_DISABLE_INIT_BLANK
          healthd_draw->blank_screen(true);
 +        base::WriteStringToFile("0", BRIGHTNESS_PATH);
+         charger->screen_blanked = true;
  #endif
      }
- 
-@@ -301,6 +303,7 @@ static void update_screen_state(charger* charger, int64_t now) {
+@@ -331,6 +334,7 @@ static void update_screen_state(charger* charger, int64_t now) {
          reset_animation(batt_anim);
          charger->next_screen_transition = -1;
          healthd_draw->blank_screen(true);
 +        base::WriteStringToFile("0", BRIGHTNESS_PATH);
+         charger->screen_blanked = true;
          LOGV("[%" PRId64 "] animation done\n", now);
          if (charger->charger_connected) request_suspend(true);
-         return;
-@@ -309,7 +312,10 @@ static void update_screen_state(charger* charger, int64_t now) {
-     disp_time = batt_anim->frames[batt_anim->cur_frame].disp_time;
+@@ -341,6 +345,7 @@ static void update_screen_state(charger* charger, int64_t now) {
  
-     /* unblank the screen on first cycle and first frame */
--    if (batt_anim->cur_cycle == 0 && batt_anim->cur_frame == 0) healthd_draw->blank_screen(false);
-+    if (batt_anim->cur_cycle == 0 && batt_anim->cur_frame == 0) {
-+        healthd_draw->blank_screen(false);
+     if (charger->screen_blanked) {
+         healthd_draw->blank_screen(false);
 +        base::WriteStringToFile("100", BRIGHTNESS_PATH);
-+    }
+         charger->screen_blanked = false;
+     }
  
-     /* animation starting, set up the animation */
-     if (batt_anim->cur_frame == 0) {
-@@ -430,6 +436,7 @@ static void process_key(charger* charger, int code, int64_t now) {
+@@ -469,6 +474,7 @@ static void process_key(charger* charger, int code, int64_t now) {
                     accordingly. */
                  if (property_get_bool("ro.enable_boot_charger_mode", false)) {
                      LOGW("[%" PRId64 "] booting from charger mode\n", now);
@@ -297,10 +335,10 @@ index 56a9f86..06cc51c 100644
                  } else {
                      if (charger->batt_anim->cur_level >= charger->boot_min_cap) {
 diff --git a/init/init.cpp b/init/init.cpp
-index eb9dd75..be4538f 100644
+index e026b60..b29c8b9 100644
 --- a/init/init.cpp
 +++ b/init/init.cpp
-@@ -727,7 +727,8 @@ int main(int argc, char** argv) {
+@@ -791,7 +791,8 @@ int SecondStageMain(int argc, char** argv) {
      am.QueueBuiltinAction(wait_for_coldboot_done_action, "wait_for_coldboot_done");
      // ... so that we can start queuing up actions that require stuff from /dev.
      am.QueueBuiltinAction(MixHwrngIntoLinuxRngAction, "MixHwrngIntoLinuxRng");
@@ -308,10 +346,10 @@ index eb9dd75..be4538f 100644
 +    // Kernel 3.10.108 lacks /proc/sys/vm/mmap_rnd_bits
 +    // am.QueueBuiltinAction(SetMmapRndBitsAction, "SetMmapRndBits");
      am.QueueBuiltinAction(SetKptrRestrictAction, "SetKptrRestrict");
-     am.QueueBuiltinAction(keychord_init_action, "keychord_init");
-     am.QueueBuiltinAction(console_init_action, "console_init");
+     Keychords keychords;
+     am.QueueBuiltinAction(
 diff --git a/liblog/liblog.map.txt b/liblog/liblog.map.txt
-index 66670fe..d281a09 100644
+index ce4c53c..53ed998 100644
 --- a/liblog/liblog.map.txt
 +++ b/liblog/liblog.map.txt
 @@ -8,6 +8,7 @@ LIBLOG {
@@ -322,10 +360,10 @@ index 66670fe..d281a09 100644
    local:
      *;
  };
-diff --git a/liblog/logger_write.c b/liblog/logger_write.c
-index 2754e6e..9acad69 100644
---- a/liblog/logger_write.c
-+++ b/liblog/logger_write.c
+diff --git a/liblog/logger_write.cpp b/liblog/logger_write.cpp
+index 7fa3f43..9e1b1d4 100644
+--- a/liblog/logger_write.cpp
++++ b/liblog/logger_write.cpp
 @@ -22,6 +22,7 @@
  
  #ifdef __BIONIC__
@@ -334,7 +372,7 @@ index 2754e6e..9acad69 100644
  #endif
  
  #include <log/event_tag_map.h>
-@@ -725,3 +726,28 @@ LIBLOG_ABI_PUBLIC int android_get_log_transport() {
+@@ -704,3 +705,28 @@ int android_get_log_transport() {
  
    return ret;
  }
@@ -348,8 +386,8 @@ index 2754e6e..9acad69 100644
 +  int prio;
 +};
 +
-+LIBLOG_ABI_PUBLIC void __attribute__((weak))
-+__xlog_buf_printf(int bufid __unused, const struct xlog_record* xlog_record, ...) {
++LIBLOG_WEAK void __xlog_buf_printf(
++    int bufid __unused, const struct xlog_record* xlog_record, ...) {
 +#if !defined(FAKE_LOG_DEVICE) && defined(__BIONIC__)
 +  char prop[32] = "0";
 +  __system_property_get("ro.disable.xlog", prop);

@@ -1,5 +1,14 @@
+#include <openssl/ssl.h>
 #include <unicode/ucnv.h>
 #include <unicode/ucnv_err.h>
+
+const SSL_METHOD* SSLv3_client_method(void) {
+    return TLS_client_method();
+}
+
+const SSL_METHOD* SSLv3_server_method(void) {
+    return TLS_server_method();
+}
 
 UConverter* ucnv_open_58(const char* converterName, UErrorCode* err) {
     return ucnv_open(converterName, err);

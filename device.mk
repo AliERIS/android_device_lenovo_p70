@@ -55,7 +55,12 @@ PRODUCT_COPY_FILES += \
 # Audio policy & codec
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/audio_effects.conf:system/vendor/etc/audio_effects.conf \
-    $(LOCAL_PATH)/configs/audio_policy.conf:system/vendor/etc/audio_policy.conf \
+    $(LOCAL_PATH)/configs/audio_policy_configuration.xml:system/vendor/etc/audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/a2dp_audio_policy_configuration.xml:system/vendor/etc/a2dp_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:system/vendor/etc/r_submix_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/usb_audio_policy_configuration.xml:system/vendor/etc/usb_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:system/vendor/etc/audio_policy_volumes.xml \
+    frameworks/av/services/audiopolicy/config/default_volume_tables.xml:system/vendor/etc/default_volume_tables.xml \
     $(LOCAL_PATH)/configs/media_codecs.xml:system/vendor/etc/media_codecs.xml \
     $(LOCAL_PATH)/configs/media_codecs_mediatek_audio.xml:system/vendor/etc/media_codecs_mediatek_audio.xml \
     $(LOCAL_PATH)/configs/media_codecs_mediatek_video.xml:system/vendor/etc/media_codecs_mediatek_video.xml \
@@ -68,8 +73,9 @@ PRODUCT_COPY_FILES += \
 
 # RAMDISK
 PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/rootdir/enableswap.sh:root/enableswap.sh \
+    $(LOCAL_PATH)/rootdir/enableswap.sh:$(TARGET_COPY_OUT_SYSTEM)/bin/enableswap.sh \
     $(LOCAL_PATH)/rootdir/fstab.mt6752:root/fstab.mt6752 \
+    $(LOCAL_PATH)/rootdir/fstab.mt6752:$(TARGET_COPY_OUT_RAMDISK)/fstab.mt6752 \
     $(LOCAL_PATH)/rootdir/init.modem.rc:root/init.modem.rc \
     $(LOCAL_PATH)/rootdir/init.mt6752.usb.rc:root/init.mt6752.usb.rc \
     $(LOCAL_PATH)/rootdir/init.mt6752.rc:root/init.mt6752.rc \
@@ -83,8 +89,7 @@ PRODUCT_COPY_FILES += \
 # Custom charger images
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/charger/res/values/charger/animation.txt:root/res/values/charger/animation.txt \
-    $(LOCAL_PATH)/charger/res/images/my_battery_scale.png:root/res/images/my_battery_scale.png \
-    $(LOCAL_PATH)/charger/res/images/font_log.png:root/res/images/font_log.png
+    $(LOCAL_PATH)/charger/res/images/my_battery_scale.png:root/res/images/my_battery_scale.png
 
 #### PACKAGES ####
 
@@ -118,6 +123,7 @@ PRODUCT_PACKAGES += \
 
 # MTK Helpers
 PRODUCT_PACKAGES += \
+    libfs_mgr \
     libion
 
 # Bluetooth
@@ -170,7 +176,8 @@ PRODUCT_PACKAGES += \
 
 # Power HAL
 PRODUCT_PACKAGES += \
-    android.hardware.power@1.0-impl
+    android.hardware.power@1.0-impl \
+    android.hardware.power@1.0-service
 
 # Light & Sensors HAL
 PRODUCT_PACKAGES += \

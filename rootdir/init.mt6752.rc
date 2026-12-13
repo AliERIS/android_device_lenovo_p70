@@ -511,14 +511,14 @@ on post-fs-data
     chown root system /dev/sec
 
     # FM Radio device node
-    mknod /dev/fm	c 193 0;
+    # mknod /dev/fm	c 193 0; (created by kernel/ueventd)
     chmod 0666 /dev/fm
     chown media media /dev/fm
 
     # device apc settings
 
     # device info /proc interface
-    mknod /dev/devmap	c 196 0;
+    # mknod /dev/devmap	c 196 0; (created by kernel/ueventd)
     chmod 0444 /dev/devmap
     chown root media /dev/devmap
 
@@ -836,6 +836,7 @@ on property:persist.uartconsole.enable=1
 
 service mobile_log_d /system/bin/mobile_log_d
     class main
+    disabled
 
 # MTK PR_DEBUG SWITCH
 on property:debug.MB.prdebug=1
@@ -1018,7 +1019,7 @@ service PPLAgent /system/bin/ppl_agent
     user root
     group root system cache
 
-service enableswap /system/bin/sh /enableswap.sh
+service enableswap /system/bin/sh /system/bin/enableswap.sh
     class late_start
     oneshot
     seclabel u:r:enableswap:s0
@@ -1279,7 +1280,6 @@ on boot
 
 # Lenovo wuzb1 2016-01-11 drop kvm caches interface
 on property:sys.vm.drop_caches=*
-    sync
     write /proc/sys/vm/drop_caches ${sys.vm.drop_caches}
 
 #lenovo-sw jixj 2014.1.3 add begin for customsn

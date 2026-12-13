@@ -28,7 +28,7 @@ allow mtk_6620_launcher stpwmt_device:chr_file { read write ioctl open };
 allow mtk_6620_launcher devpts:chr_file { read write };
 
 # for Nougat
-allow mtk_6620_launcher wmt_prop:file r_file_perms;
+get_prop(mtk_6620_launcher, wmt_prop)
 allow mtk_6620_launcher system_file:dir { read open };
 allow mtk_6620_launcher rootfs:lnk_file { getattr };
 

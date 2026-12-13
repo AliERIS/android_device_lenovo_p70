@@ -42,6 +42,4 @@ allow GoogleOtaBinder misc_device:chr_file { write read open ioctl};
 #for kmsg
 allow GoogleOtaBinder kmsg_device:chr_file { write read open ioctl};
 #for nand
-allow GoogleOtaBinder mtd_device:dir search;
-allow GoogleOtaBinder mtd_device:chr_file { read write open rw_file_perms};
 
