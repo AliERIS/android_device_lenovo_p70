@@ -25,6 +25,6 @@ allow ged_srv surfaceflinger_service:service_manager find;
 #allow ged_srv debugfs:file {getattr read write ioctl open};
 allow ged_srv surfaceflinger:binder call;
 
-binder_use(init)
+# binder_use(init) # Disallowed by Android 11 neverallow (* init:binder *)
 binder_use(ged_srv)
 

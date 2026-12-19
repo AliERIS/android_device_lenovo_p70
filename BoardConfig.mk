@@ -149,6 +149,7 @@ BOARD_SEPOLICY_DIRS += \
 PRODUCT_FULL_TREBLE_OVERRIDE := false
 TARGET_USES_LEGACY_ADB_INTERFACE := true
 OVERRIDE_TARGET_FLATTEN_APEX := true
+DEVICE_MANIFEST_FILE := vendor/lenovo/p70/proprietary/vendor/manifest.xml
 
 # Shims for Oreo/Pie blobs on Android 10
 TARGET_LD_SHIM_LIBS := \

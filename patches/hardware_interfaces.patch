@@ -1,22 +1,88 @@
+diff --git a/audio/common/all-versions/default/Android.bp b/audio/common/all-versions/default/Android.bp
+index 0eb4a71..f49b3db 100644
+--- a/audio/common/all-versions/default/Android.bp
++++ b/audio/common/all-versions/default/Android.bp
+@@ -79,6 +79,38 @@ cc_library_shared {
+     ]
+ }
+ 
++// Vendor-scoped static variant compiled with AUDIO_NO_SYSTEM_DECLARATIONS
++// for non-VNDK devices pairing 2.0 HAL impl with legacy Oreo audio blobs.
++cc_library_static {
++    name: "android.hardware.audio.common@2.0-util-vendor",
++    defaults: ["hidl_defaults"],
++    vendor: true,
++    srcs: [
++        "HidlUtils.cpp",
++    ],
++    export_include_dirs: ["."],
++    shared_libs: [
++        "liblog",
++        "libutils",
++        "libhidlbase",
++        "android.hardware.audio.common-util",
++        "android.hardware.audio.common@2.0",
++    ],
++    export_shared_lib_headers: [
++        "android.hardware.audio.common-util",
++    ],
++    header_libs: [
++        "libaudio_system_headers",
++        "libhardware_headers",
++    ],
++    cflags: [
++        "-DMAJOR_VERSION=2",
++        "-DMINOR_VERSION=0",
++        "-DAUDIO_NO_HAL_SYSTEM_PORT_FIELDS",
++        "-include common/all-versions/VersionMacro.h",
++    ],
++}
++
+ cc_library_shared {
+     name: "android.hardware.audio.common@4.0-util",
+     defaults: ["android.hardware.audio.common-util_default"],
 diff --git a/audio/core/all-versions/default/Android.bp b/audio/core/all-versions/default/Android.bp
-index a1af3c4..c27e0e7 100644
+index 0af81b2..47bf6b5 100644
 --- a/audio/core/all-versions/default/Android.bp
 +++ b/audio/core/all-versions/default/Android.bp
-@@ -56,6 +56,7 @@ cc_library_shared {
+@@ -49,11 +49,15 @@ cc_library_shared {
+     shared_libs: [
+         "android.hardware.audio@2.0",
+         "android.hardware.audio.common@2.0",
+-        "android.hardware.audio.common@2.0-util",
++    ],
++    static_libs: [
++        "android.hardware.audio.common@2.0-util-vendor",
+     ],
      cflags: [
          "-DMAJOR_VERSION=2",
          "-DMINOR_VERSION=0",
++        "-DAUDIO_NO_HAL_SYSTEM_PORT_FIELDS",
 +        "-DSUPPRESS_MTK_AUDIO_BLOB_ERR_MSG",
          "-include common/all-versions/VersionMacro.h",
-     ]
+     ],
  }
+diff --git a/audio/core/all-versions/default/StreamIn.cpp b/audio/core/all-versions/default/StreamIn.cpp
+index d38e225..2ae51fb 100644
+--- a/audio/core/all-versions/default/StreamIn.cpp
++++ b/audio/core/all-versions/default/StreamIn.cpp
+@@ -428,6 +428,9 @@ Result StreamIn::getCapturePositionImpl(audio_stream_in_t* stream, uint64_t* fra
+     // spam the log in this case.
+     static const std::vector<int> ignoredErrors{ENOSYS};
+     Result retval(Result::NOT_SUPPORTED);
++#ifdef SUPPRESS_MTK_AUDIO_BLOB_ERR_MSG
++    if (true) return retval;
++#endif
+     if (stream->get_capture_position == NULL) return retval;
+     int64_t halFrames, halTime;
+     retval = Stream::analyzeStatus("get_capture_position",
 diff --git a/audio/core/all-versions/default/StreamOut.cpp b/audio/core/all-versions/default/StreamOut.cpp
-index 19f925a..3bdf9e7 100644
+index af3307a..3e28de6 100644
 --- a/audio/core/all-versions/default/StreamOut.cpp
 +++ b/audio/core/all-versions/default/StreamOut.cpp
-@@ -504,6 +504,9 @@ Result StreamOut::getPresentationPositionImpl(audio_stream_out_t* stream, uint64
+@@ -519,6 +519,9 @@ Result StreamOut::getPresentationPositionImpl(audio_stream_out_t* stream, uint64
      // continuously querying it, but the stream has been stopped.
-     static const std::vector<int> ignoredErrors{EINVAL, EAGAIN, ENODATA};
+     static const std::vector<int> ignoredErrors{EINVAL, EAGAIN, ENODATA, ENOSYS};
      Result retval(Result::NOT_SUPPORTED);
 +#ifdef SUPPRESS_MTK_AUDIO_BLOB_ERR_MSG
 +    if (true) return retval;
@@ -24,8 +90,29 @@ index 19f925a..3bdf9e7 100644
      if (stream->get_presentation_position == NULL) return retval;
      struct timespec halTimeStamp;
      retval = Stream::analyzeStatus("get_presentation_position",
+diff --git a/audio/effect/all-versions/default/Android.bp b/audio/effect/all-versions/default/Android.bp
+index d9bb78b..dd96d87 100644
+--- a/audio/effect/all-versions/default/Android.bp
++++ b/audio/effect/all-versions/default/Android.bp
+@@ -49,12 +49,15 @@ cc_library_shared {
+     defaults: ["android.hardware.audio.effect-impl_default"],
+     shared_libs: [
+         "android.hardware.audio.common@2.0",
+-        "android.hardware.audio.common@2.0-util",
+         "android.hardware.audio.effect@2.0",
+     ],
++    static_libs: [
++        "android.hardware.audio.common@2.0-util-vendor",
++    ],
+     cflags: [
+         "-DMAJOR_VERSION=2",
+         "-DMINOR_VERSION=0",
++        "-DAUDIO_NO_HAL_SYSTEM_PORT_FIELDS",
+         "-include common/all-versions/VersionMacro.h",
+     ]
+ }
 diff --git a/bluetooth/1.0/default/vendor_interface.cc b/bluetooth/1.0/default/vendor_interface.cc
-index d56e344..458253c 100644
+index d809313..b6c16e6 100644
 --- a/bluetooth/1.0/default/vendor_interface.cc
 +++ b/bluetooth/1.0/default/vendor_interface.cc
 @@ -22,6 +22,8 @@
@@ -37,7 +124,7 @@ index d56e344..458253c 100644
  
  #include "bluetooth_address.h"
  #include "h4_protocol.h"
-@@ -207,9 +209,20 @@ bool VendorInterface::Open(InitializeCompleteCallback initialize_complete_cb,
+@@ -208,9 +210,20 @@ bool VendorInterface::Open(InitializeCompleteCallback initialize_complete_cb,
  
    // Get the local BD address
  
@@ -61,7 +148,7 @@ index d56e344..458253c 100644
    int status = lib_interface_->init(&lib_callbacks, (unsigned char*)local_bda);
    if (status) {
 diff --git a/camera/device/1.0/default/CameraDevice.cpp b/camera/device/1.0/default/CameraDevice.cpp
-index a1f1830..36e896f 100644
+index cbea3f0..a65d370 100644
 --- a/camera/device/1.0/default/CameraDevice.cpp
 +++ b/camera/device/1.0/default/CameraDevice.cpp
 @@ -36,6 +36,8 @@ using ::android::hardware::graphics::common::V1_0::PixelFormat;
@@ -82,7 +169,7 @@ index a1f1830..36e896f 100644
      if (object->mDeviceCallback == nullptr) {
          ALOGE("%s: camera HAL request memory while camera is not opened!", __FUNCTION__);
          return nullptr;
-@@ -412,7 +414,7 @@ void CameraDevice::sPutMemory(camera_memory_t *data) {
+@@ -414,7 +416,7 @@ void CameraDevice::sPutMemory(camera_memory_t *data) {
  // Callback forwarding methods
  void CameraDevice::sNotifyCb(int32_t msg_type, int32_t ext1, int32_t ext2, void *user) {
      ALOGV("%s", __FUNCTION__);
@@ -91,7 +178,7 @@ index a1f1830..36e896f 100644
      if (object->mDeviceCallback != nullptr) {
          object->mDeviceCallback->notifyCallback((NotifyCallbackMsg) msg_type, ext1, ext2);
      }
-@@ -421,7 +423,7 @@ void CameraDevice::sNotifyCb(int32_t msg_type, int32_t ext1, int32_t ext2, void
+@@ -423,7 +425,7 @@ void CameraDevice::sNotifyCb(int32_t msg_type, int32_t ext1, int32_t ext2, void
  void CameraDevice::sDataCb(int32_t msg_type, const camera_memory_t *data, unsigned int index,
          camera_frame_metadata_t *metadata, void *user) {
      ALOGV("%s", __FUNCTION__);
@@ -100,7 +187,7 @@ index a1f1830..36e896f 100644
      sp<CameraHeapMemory> mem(static_cast<CameraHeapMemory*>(data->handle));
      if (index >= mem->mNumBufs) {
          ALOGE("%s: invalid buffer index %d, max allowed is %d", __FUNCTION__,
-@@ -533,7 +535,7 @@ void CameraDevice::handleCallbackTimestamp(
+@@ -535,7 +537,7 @@ void CameraDevice::handleCallbackTimestamp(
  void CameraDevice::sDataCbTimestamp(nsecs_t timestamp, int32_t msg_type,
          const camera_memory_t *data, unsigned index, void *user) {
      ALOGV("%s", __FUNCTION__);
@@ -109,7 +196,17 @@ index a1f1830..36e896f 100644
      // Start refcounting the heap object from here on.  When the clients
      // drop all references, it will be destroyed (as well as the enclosed
      // MemoryHeapBase.
-@@ -718,6 +720,7 @@ Return<Status> CameraDevice::open(const sp<ICameraDeviceCallback>& callback) {
+@@ -553,6 +555,9 @@ void CameraDevice::sDataCbTimestamp(nsecs_t timestamp, int32_t msg_type,
+                     ((uint8_t*) mem->mHidlHeapMemData + index * mem->mBufSize);
+             if (md->eType == kMetadataBufferTypeNativeHandleSource) {
+                 handle = md->pHandle;
++            } else if (md->eType == kMetadataBufferTypeGrallocSource) {
++                object->mLegacyGrallocMeta.store(true);
++                handle = md->pHandle;
+             }
+         }
+     }
+@@ -720,6 +725,7 @@ Return<Status> CameraDevice::open(const sp<ICameraDeviceCallback>& callback) {
  #endif
  
      if (mDevice->ops->set_callbacks) {
@@ -117,6 +214,38 @@ index a1f1830..36e896f 100644
          mDevice->ops->set_callbacks(mDevice,
                  sNotifyCb, sDataCb, sDataCbTimestamp, sGetMemory, this);
      }
+@@ -902,7 +908,10 @@ void CameraDevice::releaseRecordingFrameLocked(
+         void *data = ((uint8_t *) camMemory->mHidlHeapMemData) + bufferIndex * camMemory->mBufSize;
+         if (handle) {
+             VideoNativeHandleMetadata* md = (VideoNativeHandleMetadata*) data;
+-            if (md->eType == kMetadataBufferTypeNativeHandleSource) {
++            if (mLegacyGrallocMeta.load()) {
++                // Legacy MTK HAL identifies frames by data pointer and never frees cloned handles.
++                md->eType = kMetadataBufferTypeGrallocSource;
++            } else if (md->eType == kMetadataBufferTypeNativeHandleSource) {
+                 // Input handle will be closed by HIDL transport later, so clone it
+                 // HAL implementation is responsible to close/delete the clone
+                 native_handle_t* clone = native_handle_clone(handle);
+diff --git a/camera/device/1.0/default/CameraDevice_1_0.h b/camera/device/1.0/default/CameraDevice_1_0.h
+index 2b35a73..0988f68 100644
+--- a/camera/device/1.0/default/CameraDevice_1_0.h
++++ b/camera/device/1.0/default/CameraDevice_1_0.h
+@@ -17,6 +17,7 @@
+ #ifndef ANDROID_HARDWARE_CAMERA_DEVICE_V1_0_CAMERADEVICE_H
+ #define ANDROID_HARDWARE_CAMERA_DEVICE_V1_0_CAMERADEVICE_H
+ 
++#include <atomic>
+ #include <unordered_map>
+ #include "utils/Mutex.h"
+ #include "utils/SortedVector.h"
+@@ -179,6 +180,7 @@ private:
+     std::unordered_map<MemoryId, CameraHeapMemory*> mMemoryMap;
+ 
+     bool mMetadataMode = false;
++    std::atomic<bool> mLegacyGrallocMeta{false};
+ 
+     mutable Mutex mBatchLock;
+     // Start of protection scope for mBatchLock
 diff --git a/camera/provider/2.4/default/service.cpp b/camera/provider/2.4/default/service.cpp
 index 4475f7d..aa78bb5 100644
 --- a/camera/provider/2.4/default/service.cpp
@@ -133,6 +262,121 @@ index 4475f7d..aa78bb5 100644
      status_t status;
      if (kLazyService) {
          status = defaultLazyPassthroughServiceImplementation<ICameraProvider>("legacy/0",
+diff --git a/graphics/composer/2.1/default/Android.bp b/graphics/composer/2.1/default/Android.bp
+index a367457..074e052 100644
+--- a/graphics/composer/2.1/default/Android.bp
++++ b/graphics/composer/2.1/default/Android.bp
+@@ -1,3 +1,28 @@
++cc_library_shared {
++    name: "android.hardware.graphics.composer@2.1-impl",
++    defaults: ["hidl_defaults"],
++    vendor: true,
++    relative_install_path: "hw",
++    srcs: ["passthrough.cpp"],
++    header_libs: [
++        "android.hardware.graphics.composer@2.1-passthrough",
++    ],
++    shared_libs: [
++        "android.hardware.graphics.composer@2.1",
++        "android.hardware.graphics.composer@2.1-resources",
++        "libbase",
++        "libcutils",
++        "libfmq",
++        "libhardware",
++        "libhidlbase",
++        "libhwc2on1adapter",
++        "libhwc2onfbadapter",
++        "liblog",
++        "libsync",
++        "libutils",
++    ],
++}
++
+ cc_binary {
+     name: "android.hardware.graphics.composer@2.1-service",
+     defaults: ["hidl_defaults"],
+diff --git a/graphics/composer/2.1/default/passthrough.cpp b/graphics/composer/2.1/default/passthrough.cpp
+new file mode 100644
+index 0000000..eb8bafd
+--- /dev/null
++++ b/graphics/composer/2.1/default/passthrough.cpp
+@@ -0,0 +1,27 @@
++/*
++ * Copyright 2016 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#define LOG_TAG "android.hardware.graphics.composer@2.1-impl"
++
++#include <android/hardware/graphics/composer/2.1/IComposer.h>
++#include <composer-passthrough/2.1/HwcLoader.h>
++
++using android::hardware::graphics::composer::V2_1::IComposer;
++using android::hardware::graphics::composer::V2_1::passthrough::HwcLoader;
++
++extern "C" IComposer* HIDL_FETCH_IComposer(const char* /* name */) {
++    return HwcLoader::load();
++}
+diff --git a/graphics/composer/2.1/utils/hwc2on1adapter/HWC2On1Adapter.cpp b/graphics/composer/2.1/utils/hwc2on1adapter/HWC2On1Adapter.cpp
+index 3702171..d84cf94 100644
+--- a/graphics/composer/2.1/utils/hwc2on1adapter/HWC2On1Adapter.cpp
++++ b/graphics/composer/2.1/utils/hwc2on1adapter/HWC2On1Adapter.cpp
+@@ -1214,6 +1214,18 @@ bool HWC2On1Adapter::Display::prepare() {
+         return false;
+     }
+ 
++    if (mHwc1RequestedContents) {
++        if (mHwc1RequestedContents->outbufAcquireFenceFd >= 0) {
++            close(mHwc1RequestedContents->outbufAcquireFenceFd);
++            mHwc1RequestedContents->outbufAcquireFenceFd = -1;
++        }
++        for (size_t i = 0; i < mHwc1RequestedContents->numHwLayers; ++i) {
++            if (mHwc1RequestedContents->hwLayers[i].acquireFenceFd >= 0) {
++                close(mHwc1RequestedContents->hwLayers[i].acquireFenceFd);
++                mHwc1RequestedContents->hwLayers[i].acquireFenceFd = -1;
++            }
++        }
++    }
+     allocateRequestedContents();
+     assignHwc1LayerIds();
+ 
+@@ -2508,6 +2520,25 @@ Error HWC2On1Adapter::setAllDisplays() {
+                 mHwc1Contents.data());
+     }
+ 
++    // Legacy HWC1 HALs (such as MTK hwcomposer) may skip closing acquireFenceFd
++    // on unused layers (e.g. HWC_FRAMEBUFFER_TARGET when all layers are OVERLAY).
++    for (auto* contents : mHwc1Contents) {
++        if (contents == nullptr) {
++            continue;
++        }
++        if (contents->outbufAcquireFenceFd >= 0) {
++            close(contents->outbufAcquireFenceFd);
++            contents->outbufAcquireFenceFd = -1;
++        }
++        for (size_t l = 0; l < contents->numHwLayers; ++l) {
++            auto& layer = contents->hwLayers[l];
++            if (layer.acquireFenceFd >= 0) {
++                close(layer.acquireFenceFd);
++                layer.acquireFenceFd = -1;
++            }
++        }
++    }
++
+     // Add retire and release fences
+     for (size_t hwc1Id = 0; hwc1Id < mHwc1Contents.size(); ++hwc1Id) {
+         if (mHwc1Contents[hwc1Id] == nullptr) {
 diff --git a/power/1.0/default/Power.cpp b/power/1.0/default/Power.cpp
 index 51f87f5..b91a6e8 100644
 --- a/power/1.0/default/Power.cpp
@@ -158,28 +402,28 @@ index 1100dd6..c41a744 100644
  
      if (getHalDeviceVersion() == SENSORS_DEVICE_API_VERSION_1_4) {
          if (mSensorDevice->inject_sensor_data == nullptr) {
-diff --git a/wifi/1.3/default/android.hardware.wifi@1.0-service.rc b/wifi/1.3/default/android.hardware.wifi@1.0-service.rc
-index cf849d0..68151db 100644
---- a/wifi/1.3/default/android.hardware.wifi@1.0-service.rc
-+++ b/wifi/1.3/default/android.hardware.wifi@1.0-service.rc
-@@ -1,5 +1,5 @@
- service vendor.wifi_hal_legacy /vendor/bin/hw/android.hardware.wifi@1.0-service
+diff --git a/wifi/1.4/default/android.hardware.wifi@1.0-service.rc b/wifi/1.4/default/android.hardware.wifi@1.0-service.rc
+index 64a51b0..d40f5d4 100644
+--- a/wifi/1.4/default/android.hardware.wifi@1.0-service.rc
++++ b/wifi/1.4/default/android.hardware.wifi@1.0-service.rc
+@@ -6,5 +6,5 @@ service vendor.wifi_hal_legacy /vendor/bin/hw/android.hardware.wifi@1.0-service
+     interface android.hardware.wifi@1.4::IWifi default
      class hal
      capabilities NET_ADMIN NET_RAW SYS_MODULE
 -    user wifi
 -    group wifi gps
 +    user root
 +    group wifi gps inet
-diff --git a/wifi/1.3/default/wifi_status_util.cpp b/wifi/1.3/default/wifi_status_util.cpp
-index 0a5bb13..9ca1366 100644
---- a/wifi/1.3/default/wifi_status_util.cpp
-+++ b/wifi/1.3/default/wifi_status_util.cpp
-@@ -92,6 +92,11 @@ WifiStatus createWifiStatusFromLegacyError(legacy_hal::wifi_error error,
- 
-         case legacy_hal::WIFI_ERROR_UNKNOWN:
+diff --git a/wifi/1.4/default/wifi_status_util.cpp b/wifi/1.4/default/wifi_status_util.cpp
+index 8ceb926..e33cfb4 100644
+--- a/wifi/1.4/default/wifi_status_util.cpp
++++ b/wifi/1.4/default/wifi_status_util.cpp
+@@ -96,8 +96,9 @@ WifiStatus createWifiStatusFromLegacyError(legacy_hal::wifi_error error,
              return createWifiStatus(WifiStatusCode::ERROR_UNKNOWN, "unknown");
-+
-+        default:
+ 
+         default:
+-            return createWifiStatus(WifiStatusCode::ERROR_UNKNOWN,
+-                                    "unknown error");
 +            const std::string errStr =
 +                "errno: " + std::to_string(error) + " (" + strerror(error) + ")";
 +            return createWifiStatus(WifiStatusCode::ERROR_UNKNOWN, errStr);

@@ -52,6 +52,14 @@ on fs
     write /proc/bootprof "INIT:Mount_END"
     
 on post-fs
+    # Create camera-daemon cpuset expected by cameraserver/camera HAL
+    mkdir /dev/cpuset/camera-daemon
+    copy /dev/cpuset/cpus /dev/cpuset/camera-daemon/cpus
+    copy /dev/cpuset/mems /dev/cpuset/camera-daemon/mems
+    chown system system /dev/cpuset/camera-daemon
+    chown system system /dev/cpuset/camera-daemon/tasks
+    chmod 0664 /dev/cpuset/camera-daemon/tasks
+
     # Support legacy paths
     symlink /sdcard /storage/sdcard0
 
@@ -820,6 +828,13 @@ on property:vold.decrypt=trigger_shutdown_framework
     start stop_modem
     start swapoff_action
 
+on property:service.nvram_init=Ready
+    chown bluetooth system /data/nvram/APCFG/APRDEB/BT_Addr
+    chmod 0664 /data/nvram/APCFG/APRDEB/BT_Addr
+
+on property:init.svc.console=running
+    stop console
+
 service stop_modem /system/bin/md_ctrl 0
     class main
     disabled
@@ -854,8 +869,9 @@ on property:debug.MB.prdebug=0
 #    oneshot
 #    keycodes 114 115 116
 
-on property:sys.boot_completed=1
-    start gas_srv
+# Disabled on Android 11: libgas.so crashes in String16/strzcmp16 every 5s
+# on property:sys.boot_completed=1
+#     start gas_srv
 
 service gas_srv /system/bin/gas_srv
     class core
@@ -1293,4 +1309,36 @@ service custom_sn /system/bin/custom_sn
 #    chmod 0666 /dev/stpbt
 #    chown bluetooth net_bt /dev/stpbt
 #    setprop bt_drv.ko 1
+
+on property:sys.boot_completed=1
+    # Keep >=4 cores active for Android 11 foreground responsiveness, balance interactive ramp,
+    # reduce ZRAM swap pressure, and increase eMMC readahead
+    write /proc/hps/num_base_perf_serv 4
+    write /proc/hps/input_boost_cpu_num 4
+    write /proc/hps/up_threshold 60
+    write /proc/hps/down_threshold 45
+    write /proc/hps/down_times 30
+    write /proc/hps/rush_boost_threshold 85
+    write /sys/devices/system/cpu/cpufreq/interactive/go_hispeed_load 75
+    write /sys/devices/system/cpu/cpufreq/interactive/hispeed_freq 1170000
+    write /sys/devices/system/cpu/cpufreq/interactive/target_loads 75
+    write /sys/devices/system/cpu/cpufreq/interactive/io_is_busy 1
+    write /proc/sys/vm/swappiness 40
+    write /proc/sys/vm/vfs_cache_pressure 60
+    write /proc/sys/vm/dirty_background_bytes 4194304
+    write /proc/sys/vm/dirty_bytes 16777216
+    write /sys/block/mmcblk0/queue/scheduler deadline
+    write /sys/block/mmcblk0/queue/nr_requests 64
+    write /sys/block/mmcblk0/queue/read_ahead_kb 512
+    write /sys/block/mmcblk0/queue/iosched/read_expire 50
+    write /sys/block/mmcblk0/queue/iosched/write_expire 2500
+    write /sys/block/mmcblk0/queue/iosched/writes_starved 8
+    write /sys/block/mmcblk0/queue/iosched/fifo_batch 16
+    write /sys/block/mmcblk0/queue/iosched/front_merges 0
+    write /dev/cpuset/top-app/cpus 0-7
+    write /dev/cpuset/foreground/cpus 0-7
+    write /dev/cpuset/camera-daemon/cpus 0-7
+    write /dev/cpuset/background/cpus 0-2
+    write /dev/cpuset/system-background/cpus 0-3
+    write /dev/cpuset/restricted/cpus 0-3
 

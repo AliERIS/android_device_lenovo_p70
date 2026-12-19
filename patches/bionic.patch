@@ -1,5 +1,5 @@
 diff --git a/libc/bionic/ndk_cruft.cpp b/libc/bionic/ndk_cruft.cpp
-index 2c3299f..b0efa1d 100644
+index e9a5b5b..ef3d3f7 100644
 --- a/libc/bionic/ndk_cruft.cpp
 +++ b/libc/bionic/ndk_cruft.cpp
 @@ -345,10 +345,13 @@ size_t dlmalloc_usable_size(void* ptr) {
@@ -18,14 +18,14 @@ index 2c3299f..b0efa1d 100644
  // so export this compatibility shim that simply calls malloc.
  void* dlmalloc(size_t size) {
 diff --git a/libc/libc.map.txt b/libc/libc.map.txt
-index 8819223..8708b26 100644
+index 4bfb8a2..1d81c3c 100644
 --- a/libc/libc.map.txt
 +++ b/libc/libc.map.txt
 @@ -122,6 +122,7 @@ LIBC {
-     __pselect6; # arm x86 mips introduced=21
+     __pselect6; # arm x86 introduced=21
      __pthread_cleanup_pop;
      __pthread_cleanup_push;
-+    __pthread_gettid; # arm x86 mips nobrillo
-     __ptrace; # arm x86 mips
++    __pthread_gettid; # arm x86
+     __ptrace; # arm x86
      __putlong;
      __putshort;

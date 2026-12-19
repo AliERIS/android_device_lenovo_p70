@@ -259,11 +259,12 @@
          2 - The device DOES NOT have a permanent menu key; ignore autodetection. -->
     <integer name="config_overrideHasPermanentMenuKey">2</integer>
 
-    <!-- enable doze powersaving mode (already defined above) -->
+    <!-- Use simple alpha fade for screen off instead of GLES20 ColorFade shader
+         which can block PowerManagerService in libGLES_mali Surface::dequeueBuffer -->
+    <bool name="config_animateScreenLights">true</bool>
 
-    <string name="config_dozeComponent">com.android.systemui/com.android.systemui.doze.DozeService</string>
+    <!-- IPS LCD without AOD/Doze hardware support -->
+    <bool name="config_dozeAfterScreenOff">false</bool>
 
-    <bool name="config_dozeAfterScreenOff">true</bool>
-
-    <bool name="config_powerDecoupleInteractiveModeFromDisplay">true</bool>
+    <bool name="config_powerDecoupleInteractiveModeFromDisplay">false</bool>
 </resources>

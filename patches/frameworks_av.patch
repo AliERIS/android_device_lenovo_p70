@@ -1,5 +1,5 @@
 diff --git a/camera/cameraserver/cameraserver.rc b/camera/cameraserver/cameraserver.rc
-index a9aae0b..46a4a30 100644
+index 8f51458..52b1405 100644
 --- a/camera/cameraserver/cameraserver.rc
 +++ b/camera/cameraserver/cameraserver.rc
 @@ -1,7 +1,7 @@
@@ -9,21 +9,26 @@ index a9aae0b..46a4a30 100644
 -    group audio camera input drmrpc
 +    group audio camera input drmrpc media
      ioprio rt 4
-     writepid /dev/cpuset/camera-daemon/tasks /dev/stune/top-app/tasks
+     task_profiles CameraServiceCapacity MaxPerformance
      rlimit rtprio 10 10
+diff --git a/media/libaudiohal/FactoryHalHidl.cpp b/media/libaudiohal/FactoryHalHidl.cpp
+index 5985ef0..4ac2fc0 100644
+--- a/media/libaudiohal/FactoryHalHidl.cpp
++++ b/media/libaudiohal/FactoryHalHidl.cpp
+@@ -94,7 +94,7 @@ bool hasHalService(const std::string& package, const std::string& version,
+ }  // namespace
+ 
+ void* createPreferredImpl(const std::string& package, const std::string& interface) {
+-    for (auto version = detail::sAudioHALVersions; version != nullptr; ++version) {
++    for (auto version = detail::sAudioHALVersions; *version != nullptr; ++version) {
+         void* rawInterface = nullptr;
+         if (hasHalService(package, *version, interface)
+                 && createHalService(*version, interface, &rawInterface)) {
 diff --git a/media/libmedia/Android.bp b/media/libmedia/Android.bp
-index 1d33590..70c5ef7 100644
+index f339d98..abe26a8 100644
 --- a/media/libmedia/Android.bp
 +++ b/media/libmedia/Android.bp
-@@ -34,6 +34,7 @@ cc_library {
-         "-Werror",
-         "-Wno-error=deprecated-declarations",
-         "-Wall",
-+        "-DMTK_HARDWARE",
-     ],
-     shared_libs: ["libutils", "liblog"],
-     header_libs: [
-@@ -118,6 +119,7 @@ cc_library_shared {
+@@ -121,6 +121,7 @@ cc_library_shared {
          "-Werror",
          "-Wno-error=deprecated-declarations",
          "-Wall",
@@ -31,7 +36,7 @@ index 1d33590..70c5ef7 100644
      ],
  
      sanitize: {
-@@ -179,6 +181,7 @@ cc_library_shared {
+@@ -180,6 +181,7 @@ cc_library_shared {
          "-Werror",
          "-Wno-error=deprecated-declarations",
          "-Wall",
@@ -39,7 +44,7 @@ index 1d33590..70c5ef7 100644
      ],
  
      sanitize: {
-@@ -207,6 +210,7 @@ cc_library_static {
+@@ -211,6 +213,7 @@ cc_library_static {
          "-Werror",
          "-Wno-error=deprecated-declarations",
          "-Wall",
@@ -47,7 +52,15 @@ index 1d33590..70c5ef7 100644
      ],
  
      sanitize: {
-@@ -260,6 +264,7 @@ cc_library {
+@@ -254,6 +257,7 @@ cc_library_shared {
+         "-Werror",
+         "-Wno-error=deprecated-declarations",
+         "-Wall",
++        "-DMTK_HARDWARE",
+     ],
+ 
+     sanitize: {
+@@ -300,6 +304,7 @@ cc_library {
          "StringArray.cpp",
          "NdkMediaFormatPriv.cpp",
          "NdkMediaErrorPriv.cpp",
@@ -55,7 +68,7 @@ index 1d33590..70c5ef7 100644
      ],
  
      aidl: {
-@@ -317,6 +322,7 @@ cc_library {
+@@ -362,6 +367,7 @@ cc_library {
          "-Werror",
          "-Wno-error=deprecated-declarations",
          "-Wall",
@@ -63,29 +76,21 @@ index 1d33590..70c5ef7 100644
      ],
  
      version_script: "exports.lds",
-@@ -382,6 +388,7 @@ cc_library_static {
-         "-Werror",
-         "-Wno-error=deprecated-declarations",
-         "-Wall",
-+        "-DMTK_HARDWARE",
-     ],
- 
-     sanitize: {
 diff --git a/media/libmedia/MediaProfiles.cpp b/media/libmedia/MediaProfiles.cpp
-index 366d90d..519b298 100644
+index 8be961c..2498354 100644
 --- a/media/libmedia/MediaProfiles.cpp
 +++ b/media/libmedia/MediaProfiles.cpp
-@@ -48,6 +48,9 @@ const MediaProfiles::NameToTagMap MediaProfiles::sAudioEncoderNameMap[] = {
+@@ -94,6 +94,9 @@ const MediaProfiles::NameToTagMap MediaProfiles::sAudioEncoderNameMap[] = {
      {"amrwb",  AUDIO_ENCODER_AMR_WB},
      {"aac",    AUDIO_ENCODER_AAC},
      {"heaac",  AUDIO_ENCODER_HE_AAC},
 +#ifdef MTK_HARDWARE
 +    {"vorbis", AUDIO_ENCODER_VORBIS},
 +#endif
-     {"aaceld", AUDIO_ENCODER_AAC_ELD}, 
+     {"aaceld", AUDIO_ENCODER_AAC_ELD},
      {"opus",   AUDIO_ENCODER_OPUS}
  };
-@@ -105,6 +108,50 @@ const MediaProfiles::NameToTagMap MediaProfiles::sCamcorderQualityNameMap[] = {
+@@ -151,6 +154,50 @@ const MediaProfiles::NameToTagMap MediaProfiles::sCamcorderQualityNameMap[] = {
      {"2k", CAMCORDER_QUALITY_2k},
      {"timelapseqhd", CAMCORDER_QUALITY_TIME_LAPSE_QHD},
      {"timelapse2k", CAMCORDER_QUALITY_TIME_LAPSE_2k},
@@ -137,7 +142,7 @@ index 366d90d..519b298 100644
  
  #if LOG_NDEBUG
 diff --git a/media/libmedia/include/media/MediaProfiles.h b/media/libmedia/include/media/MediaProfiles.h
-index 3e8e7c8..47be1f0 100644
+index 4cc5b95..fd1d463 100644
 --- a/media/libmedia/include/media/MediaProfiles.h
 +++ b/media/libmedia/include/media/MediaProfiles.h
 @@ -38,7 +38,23 @@ enum camcorder_quality {
@@ -276,19 +281,19 @@ index 0000000..06a4384
 +
 +} // namespace android
 diff --git a/services/camera/libcameraservice/Android.bp b/services/camera/libcameraservice/Android.bp
-index c4bc0f1..fe69967 100644
+index 92e9817..a1736cf 100644
 --- a/services/camera/libcameraservice/Android.bp
 +++ b/services/camera/libcameraservice/Android.bp
-@@ -132,6 +132,7 @@ cc_library_shared {
+@@ -161,6 +161,7 @@ cc_library_shared {
          "-Wextra",
          "-Werror",
          "-Wno-ignored-qualifiers",
 +        "-DMTK_HARDWARE",
      ],
  
-     product_variables: {
+ }
 diff --git a/services/camera/libcameraservice/api1/CameraClient.cpp b/services/camera/libcameraservice/api1/CameraClient.cpp
-index 40c8e19..93c0723 100644
+index 43da23e..cd93165 100644
 --- a/services/camera/libcameraservice/api1/CameraClient.cpp
 +++ b/services/camera/libcameraservice/api1/CameraClient.cpp
 @@ -17,6 +17,7 @@
@@ -312,7 +317,7 @@ index 40c8e19..93c0723 100644
 +
  CameraClient::CameraClient(const sp<CameraService>& cameraService,
          const sp<hardware::ICameraClient>& cameraClient,
-         const String16& clientPackageName,
+         const String16& clientPackageName, const std::unique_ptr<String16>& clientFeatureId,
 @@ -95,6 +103,9 @@ status_t CameraClient::initialize(sp<CameraProviderManager> manager,
      // Enable zoom, error, focus, and metadata messages by default
      enableMsgType(CAMERA_MSG_ERROR | CAMERA_MSG_ZOOM | CAMERA_MSG_FOCUS |
@@ -410,7 +415,7 @@ index 40c8e19..93c0723 100644
      switch (msgType & ~CAMERA_MSG_PREVIEW_METADATA) {
          case CAMERA_MSG_PREVIEW_FRAME:
              client->handlePreviewData(msgType, dataPtr, metadata);
-@@ -959,6 +1029,27 @@ void CameraClient::handleCallbackTimestampBatch(
+@@ -963,6 +1033,27 @@ void CameraClient::handleCallbackTimestampBatch(
      }
  }
  
@@ -439,18 +444,38 @@ index 40c8e19..93c0723 100644
  void CameraClient::handleShutter(void) {
      if (mPlayShutterSound) {
 diff --git a/services/camera/libcameraservice/api1/CameraClient.h b/services/camera/libcameraservice/api1/CameraClient.h
-index 16627cc..5ecf171 100644
+index 12d6ad5..04dc48a 100644
 --- a/services/camera/libcameraservice/api1/CameraClient.h
 +++ b/services/camera/libcameraservice/api1/CameraClient.h
-@@ -110,6 +110,11 @@ private:
+@@ -115,6 +115,11 @@ private:
      static void             handleCallbackTimestampBatch(
                                      int32_t msgType, const std::vector<HandleTimestampMessage>&, void* user);
      // handlers for messages
 +#ifdef MTK_HARDWARE
 +    void                    handleMtkShutter(int32_t ext2);
 +    void                    handleMtkGenericData(int32_t msgType, const sp<IMemory>& dataPtr,
-+            camera_frame_metadata_t *metadata);
++                                    camera_frame_metadata_t *metadata);
 +#endif
      void                    handleShutter(void);
      void                    handlePreviewData(int32_t msgType, const sp<IMemory>& mem,
              camera_frame_metadata_t *metadata);
+diff --git a/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp b/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp
+index 61cada6..c96b752 100644
+--- a/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp
++++ b/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp
+@@ -192,6 +192,7 @@ hardware::Return<void> CameraHardwareInterface::handleCallbackTimestamp(
+     //       issue (e.g. by copying).
+     VideoNativeHandleMetadata* md = (VideoNativeHandleMetadata*)
+             heapMem->mBuffers[bufferIndex]->unsecurePointer();
++    md->eType = kMetadataBufferTypeNativeHandleSource;
+     md->pHandle = const_cast<native_handle_t*>(frameData.getNativeHandle());
+     sDataCbTimestamp(timestamp, (int32_t) msgType, mem, bufferIndex, this);
+     return hardware::Void();
+@@ -223,6 +224,7 @@ hardware::Return<void> CameraHardwareInterface::handleCallbackTimestampBatch(
+             //       issue (e.g. by copying).
+             VideoNativeHandleMetadata* md = (VideoNativeHandleMetadata*)
+                     mem->mBuffers[hidl_msg.bufferIndex]->unsecurePointer();
++            md->eType = kMetadataBufferTypeNativeHandleSource;
+             md->pHandle = const_cast<native_handle_t*>(hidl_msg.frameData.getNativeHandle());
+ 
+             msgs.push_back({hidl_msg.timestamp, mem->mBuffers[hidl_msg.bufferIndex]});

@@ -30,7 +30,7 @@ allow system_app install_data_file:file getattr;
 allow system_app lost_found_data_file:dir getattr;
 allow system_app media_data_file:dir getattr;
 allow system_app property_data_file:dir getattr;
-allow system_app shell_data_file:dir search;
+# allow system_app shell_data_file:dir search; # Disallowed in Android 11 system_app.te
 allow system_app thermal_manager_exec:file { read execute open execute_no_trans };
 allow system_app proc_thermal:dir search;
 allow system_app proc_thermal:file { read getattr open write };

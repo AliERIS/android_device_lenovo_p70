@@ -8,6 +8,7 @@ allow hal_camera_default hal_camera_default:capability { sys_nice };
 allow hal_camera_default kd_camera_flashlight_device:chr_file { ioctl open read write };
 allow hal_camera_default kd_camera_hw_device:chr_file { ioctl open read write };
 allow hal_camera_default proc:file { ioctl open read write };
+allowxperm hal_camera_default proc:file ioctl { 0x7800-0x78ff };
 allow hal_camera_default MTK_SMI_device:chr_file { open read ioctl };
 allow hal_camera_default nvram_device:blk_file { open read write };
 allow hal_camera_default nvram_data_file:file { getattr open read };

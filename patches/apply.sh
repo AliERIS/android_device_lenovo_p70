@@ -13,8 +13,11 @@ declare -A REPOS=(
     ["hardware_libhardware.patch"]="hardware/libhardware"
     ["kernel.patch"]="kernel/lenovo/p70"
     ["packages_apps_FMRadio.patch"]="packages/apps/FMRadio"
+    ["packages_apps_Settings.patch"]="packages/apps/Settings"
+    ["packages_modules_NetworkStack.patch"]="packages/modules/NetworkStack"
     ["system_bt.patch"]="system/bt"
     ["system_core.patch"]="system/core"
+    ["system_libhidl.patch"]="system/libhidl"
 )
 
 ORDERED_PATCHES=(
@@ -26,8 +29,11 @@ ORDERED_PATCHES=(
     "hardware_libhardware.patch"
     "kernel.patch"
     "packages_apps_FMRadio.patch"
+    "packages_apps_Settings.patch"
+    "packages_modules_NetworkStack.patch"
     "system_bt.patch"
     "system_core.patch"
+    "system_libhidl.patch"
 )
 
 MODE="${MODE:-apply}"

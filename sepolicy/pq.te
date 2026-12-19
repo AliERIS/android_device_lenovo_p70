@@ -61,5 +61,6 @@ allow pq permission_service:service_manager { find };
 
 # Nougat
 allow pq proc:file { read open ioctl };
+allowxperm pq proc:file ioctl { 0x7800-0x78ff };
 allow pq rootfs:lnk_file { getattr };
 

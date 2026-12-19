@@ -1,5 +1,5 @@
 diff --git a/hci/src/hci_packet_parser.cc b/hci/src/hci_packet_parser.cc
-index 3f4e46c..5771bed 100644
+index b1efd44..9177959 100644
 --- a/hci/src/hci_packet_parser.cc
 +++ b/hci/src/hci_packet_parser.cc
 @@ -21,6 +21,7 @@
@@ -10,7 +10,7 @@ index 3f4e46c..5771bed 100644
  
  #include "buffer_allocator.h"
  #include "hci_layer.h"
-@@ -128,6 +129,13 @@ static void parse_read_local_extended_features_response(
+@@ -114,6 +115,13 @@ static void parse_read_local_extended_features_response(
    uint8_t* stream = read_command_complete_header(
        response, HCI_READ_LOCAL_EXT_FEATURES,
        2 + sizeof(bt_device_features_t) /* bytes after */);
@@ -24,7 +24,7 @@ index 3f4e46c..5771bed 100644
    CHECK(stream != NULL);
  
    STREAM_TO_UINT8(*page_number_ptr, stream);
-@@ -272,7 +280,8 @@ static uint8_t* read_command_complete_header(BT_HDR* response,
+@@ -258,7 +266,8 @@ static uint8_t* read_command_complete_header(BT_HDR* response,
    STREAM_TO_UINT8(status, stream);
  
    if (status != HCI_SUCCESS) {
