@@ -15,3 +15,43 @@ LOCAL_MODULE := libskia
 LOCAL_MODULE_TAGS := optional
 LOCAL_MULTILIB := both
 include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_SRC_FILES := libshim_sensor.cpp
+LOCAL_SHARED_LIBRARIES := libsensor libutils
+LOCAL_MODULE := libshim_sensor
+LOCAL_MODULE_TAGS := optional
+LOCAL_MULTILIB := both
+include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_SRC_FILES := libshim_gui.cpp
+LOCAL_SHARED_LIBRARIES := libgui libutils libbinder
+LOCAL_MODULE := libshim_gui
+LOCAL_MODULE_TAGS := optional
+LOCAL_MULTILIB := both
+include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_SRC_FILES := libshim_audio.cpp
+LOCAL_SHARED_LIBRARIES := libaudioclient
+LOCAL_HEADER_LIBRARIES := libaudio_system_headers
+LOCAL_MODULE := libshim_audio
+LOCAL_MODULE_TAGS := optional
+LOCAL_MULTILIB := both
+include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_SRC_FILES := libshim_camera.cpp
+LOCAL_MODULE := libshim_camera
+LOCAL_MODULE_TAGS := optional
+LOCAL_MULTILIB := both
+include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_SRC_FILES := libshim_mnl.cpp
+LOCAL_SHARED_LIBRARIES := libdl
+LOCAL_MODULE := libshim_mnl
+LOCAL_MODULE_TAGS := optional
+LOCAL_MULTILIB := 32
+include $(BUILD_SHARED_LIBRARY)

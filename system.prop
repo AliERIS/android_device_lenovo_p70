@@ -54,6 +54,7 @@ sys.ipo.pwrdncap=2
 fmradio.driver.enable=1
 ro.audio.silent=0
 ro.camera.sound.forced=0
+camera2.portability.force_api=1
 ro.mtk_audio_tuning_tool_ver=V1
 ro.mtk_dual_mic_support=1
 
@@ -121,3 +122,6 @@ persist.sys.fflag.override.settings_fuse=false
 # Legacy linker warnings & non-Treble OMX
 ro.bionic.ld.warning=1
 persist.media.treble_omx=false
+
+# Use GLES RenderEngine for legacy Mali T760 blob
+debug.renderengine.backend=gles

@@ -68,6 +68,7 @@ TARGET_KERNEL_HEADER_ARCH := arm64
 BOARD_KERNEL_IMAGE_NAME := Image.gz-dtb
 TARGET_KERNEL_CONFIG := P70_pie_defconfig
 TARGET_KERNEL_SOURCE := kernel/lenovo/p70
+TARGET_KERNEL_CLANG_COMPILE := false
 
 BOARD_KERNEL_BASE := 0x40000000
 BOARD_KERNEL_OFFSET := 0x00080000
@@ -76,6 +77,7 @@ BOARD_TAGS_OFFSET := 0x0e000000
 BOARD_KERNEL_PAGESIZE := 2048
 BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 androidboot.hardware=mt6752 androidboot.selinux=permissive
 BOARD_MKBOOTIMG_ARGS := --kernel_offset $(BOARD_KERNEL_OFFSET) --ramdisk_offset $(BOARD_RAMDISK_OFFSET) --tags_offset $(BOARD_TAGS_OFFSET)
+BOARD_RAMDISK_USE_XZ := true
 TARGET_HAS_EARLYSUSPEND := true
 
 # Recovery / OTA assert
@@ -150,14 +152,26 @@ PRODUCT_FULL_TREBLE_OVERRIDE := false
 TARGET_USES_LEGACY_ADB_INTERFACE := true
 OVERRIDE_TARGET_FLATTEN_APEX := true
 DEVICE_MANIFEST_FILE := vendor/lenovo/p70/proprietary/vendor/manifest.xml
+BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
+BUILD_BROKEN_ENFORCE_SYSPROP_OWNER := true
+BUILD_BROKEN_TREBLE_SYSPROP_NEVERALLOW := true
 
 # Shims for Oreo/Pie blobs on Android 10
 TARGET_LD_SHIM_LIBS := \
     /system/lib/libcam.utils.sensorlistener.so|libsensor.so:\
+    /system/lib/libcam.utils.sensorlistener.so|libshim_sensor.so:\
     /system/lib64/libcam.utils.sensorlistener.so|libsensor.so:\
+    /system/lib64/libcam.utils.sensorlistener.so|libshim_sensor.so:\
     /system/lib/libcam_utils.so|libutilscallstack.so:\
+    /system/lib/libcam_utils.so|libinput.so:\
     /system/lib64/libcam_utils.so|libutilscallstack.so:\
+    /system/lib64/libcam_utils.so|libinput.so:\
+    /system/lib/libmmsdkservice.feature.so|libshim_gui.so:\
+    /system/lib64/libmmsdkservice.feature.so|libshim_gui.so:\
     /system/lib/libcam.device1.so|libcam.client.so:\
+    /system/lib/libcam.camadapter.so|libshim_camera.so:\
+    /system/lib64/libcam.camadapter.so|libshim_camera.so:\
+    /system/xbin/mnld|libshim_mnl.so:\
     /system/lib/hw/gralloc.mt6752.so|libutilscallstack.so:\
     /system/lib64/hw/gralloc.mt6752.so|libutilscallstack.so:\
     /system/vendor/lib/egl/libGLES_mali.so|libutilscallstack.so:\
@@ -165,7 +179,9 @@ TARGET_LD_SHIM_LIBS := \
     /system/lib/libaudiocomponentengine.so|libutilscallstack.so:\
     /system/lib64/libaudiocomponentengine.so|libutilscallstack.so:\
     /system/lib/hw/audio.primary.mt6752.so|libaudioclient.so:\
+    /system/lib/hw/audio.primary.mt6752.so|libshim_audio.so:\
     /system/lib64/hw/audio.primary.mt6752.so|libaudioclient.so:\
+    /system/lib64/hw/audio.primary.mt6752.so|libshim_audio.so:\
     /system/lib/libmtkplayer.so|libaudioclient.so:\
     /system/lib64/libmtkplayer.so|libaudioclient.so:\
     /system/bin/mtk_agpsd|libshim_icu58.so

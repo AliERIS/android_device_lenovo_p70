@@ -45,10 +45,8 @@ allow mtkrild para_block_device:blk_file { read write open};
 # property service
 allow mtkrild radio_prop:property_service set;
 allow mtkrild net_radio_prop:property_service set;
-allow mtkrild system_radio_prop:property_service set;
 allow mtkrild persist_ril_prop:property_service set;
 auditallow mtkrild net_radio_prop:property_service set;
-auditallow mtkrild system_radio_prop:property_service set;
 allow mtkrild ril_cdma_report_prop:property_service set;
 
 # Read/Write to uart driver (for GPS)

@@ -1,0 +1,2 @@
+# Ensure ueventd loads legacy /ueventd.mt6752.rc on Android 12
+ro.product.first_api_level=27

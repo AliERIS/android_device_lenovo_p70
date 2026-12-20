@@ -25,10 +25,8 @@ allow ril-3gddaemon system_file:file x_file_perms;
 # property service
 allow ril-3gddaemon radio_prop:property_service set;
 allow ril-3gddaemon net_radio_prop:property_service set;
-allow ril-3gddaemon system_radio_prop:property_service set;
 allow ril-3gddaemon system_prop:property_service set;
 auditallow ril-3gddaemon net_radio_prop:property_service set;
-auditallow ril-3gddaemon system_radio_prop:property_service set;
 allow ril-3gddaemon pppoe_ppp0_prop:property_service set;
 allow ril-3gddaemon ctl_zpppdgprs_prop:property_service set;
 

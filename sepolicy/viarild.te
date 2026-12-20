@@ -41,10 +41,8 @@ allow viarild proc:file write;
 allow statusd system_prop:property_service set;
 allow viarild radio_prop:property_service set;
 allow viarild net_radio_prop:property_service set;
-allow viarild system_radio_prop:property_service set;
 allow viarild persist_ril_prop:property_service set;
 auditallow viarild net_radio_prop:property_service set;
-auditallow viarild system_radio_prop:property_service set;
 
 # Read/Write to uart driver (for GPS)
 #allow viarild gps_device:chr_file rw_file_perms;

@@ -9,7 +9,6 @@ allow zpppd_gprs self:capability { setuid setgid net_admin net_raw sys_module };
 # property service
 allow zpppd_gprs radio_prop:property_service set;
 allow zpppd_gprs net_radio_prop:property_service set;
-allow zpppd_gprs system_radio_prop:property_service set;
 allow zpppd_gprs system_prop:property_service set;
 allow zpppd_gprs pppoe_ppp0_prop:property_service set;
 allow zpppd_gprs ctl_zpppdgprs_prop:property_service set;

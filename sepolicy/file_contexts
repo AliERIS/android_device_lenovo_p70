@@ -447,7 +447,6 @@
 /system/bin/pppd_via u:object_r:pppd_via_exec:s0
 /system/bin/pq u:object_r:pq_exec:s0
 /system/bin/program_binary_service u:object_r:program_binary_exec:s0
-/system/bin/resize2fs  --  u:object_r:resize_exec:s0
 /system/bin/resize_ext4  --  u:object_r:resize_exec:s0
 /system/bin/resmon u:object_r:resmon_exec:s0
 /system/bin/rild_dongle u:object_r:ril-3gddaemon_exec:s0

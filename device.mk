@@ -55,6 +55,7 @@ PRODUCT_COPY_FILES += \
 # Audio policy & codec
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/audio_effects.conf:system/vendor/etc/audio_effects.conf \
+    $(LOCAL_PATH)/configs/cgroups.json:system/vendor/etc/cgroups.json \
     $(LOCAL_PATH)/configs/audio_policy_configuration.xml:system/vendor/etc/audio_policy_configuration.xml \
     frameworks/av/services/audiopolicy/config/a2dp_audio_policy_configuration.xml:system/vendor/etc/a2dp_audio_policy_configuration.xml \
     frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:system/vendor/etc/r_submix_audio_policy_configuration.xml \
@@ -191,7 +192,12 @@ PRODUCT_PACKAGES += \
 
 # Shims for Oreo blobs
 PRODUCT_PACKAGES += \
+    libshim_audio \
+    libshim_camera \
+    libshim_gui \
     libshim_icu58 \
+    libshim_mnl \
+    libshim_sensor \
     libskia
 
 # USB HAL
