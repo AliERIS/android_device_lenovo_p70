@@ -98,13 +98,12 @@ PRODUCT_COPY_FILES += \
 
 # Audio
 PRODUCT_PACKAGES += \
-    audio.a2dp.default \
     audio.r_submix.default \
     audio.usb.default \
     libaudio-resampler \
     libtinyalsa \
     libtinycompress \
-    libtinymix \
+    tinymix \
     libtinyxml
 
 # Audio HAL
@@ -120,8 +119,7 @@ PRODUCT_PACKAGES += \
 
 PRODUCT_PACKAGES += \
     com.android.future.usb.accessory \
-    libemoji \
-    libnl_2 \
+    libnl \
     messaging
 
 # MTK Helpers
@@ -139,6 +137,7 @@ PRODUCT_PACKAGES += \
 
 # Camera HAL
 PRODUCT_PACKAGES += \
+    Camera2 \
     camera.device@1.0-impl \
     camera.device@3.2-impl \
     android.hardware.camera.provider@2.4-impl \
@@ -216,9 +215,7 @@ PRODUCT_PACKAGES += \
     lib_driver_cmd_mt66xx \
     libwpa_client \
     wificond \
-    wifilogd \
-    wpa_supplicant \
-    wpa_supplicant.conf
+    wpa_supplicant
 
 # Match wpa_supplicant/hostapd CFI instrumentation for driver_cmd indirect calls
 PRODUCT_CFI_INCLUDE_PATHS += \

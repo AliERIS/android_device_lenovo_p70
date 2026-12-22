@@ -14,10 +14,10 @@ index 31a408f..dec6429 100644
              return new TcpInfo(bytes, infolen);
          } catch (BufferUnderflowException | BufferOverflowException | IllegalArgumentException
 diff --git a/src/com/android/networkstack/netlink/TcpSocketTracker.java b/src/com/android/networkstack/netlink/TcpSocketTracker.java
-index ef33f13..9af0d04 100644
+index 9cc2d60..ecbf982 100644
 --- a/src/com/android/networkstack/netlink/TcpSocketTracker.java
 +++ b/src/com/android/networkstack/netlink/TcpSocketTracker.java
-@@ -302,7 +302,12 @@ public class TcpSocketTracker {
+@@ -304,7 +304,12 @@ public class TcpSocketTracker {
                      new RoutingAttribute(bytes.getShort(), bytes.getShort());
              final short dataLen = rtattr.getDataLength();
              if (rtattr.rtaType == RoutingAttribute.INET_DIAG_INFO) {

@@ -1,8 +1,32 @@
+diff --git a/libc/Android.bp b/libc/Android.bp
+index 544a1e0..a2d1f77 100644
+--- a/libc/Android.bp
++++ b/libc/Android.bp
+@@ -141,9 +141,6 @@ cc_defaults {
+                 malloc_pattern_fill_contents: {
+                     cflags: ["-DSCUDO_PATTERN_FILL_CONTENTS"],
+                 },
+-                malloc_not_svelte_libc32: {
+-                    cflags: ["-DUSE_SCUDO"],
+-                },
+             },
+         },
+     },
+@@ -194,9 +191,6 @@ cc_defaults {
+         lib64: {
+             product_variables: libc_scudo_product_variables,
+         },
+-        lib32: {
+-            product_variables: libc32_scudo_product_variables,
+-        }
+     },
+ }
+ 
 diff --git a/libc/bionic/ndk_cruft.cpp b/libc/bionic/ndk_cruft.cpp
-index e9a5b5b..ef3d3f7 100644
+index b15a317..93767d4 100644
 --- a/libc/bionic/ndk_cruft.cpp
 +++ b/libc/bionic/ndk_cruft.cpp
-@@ -345,10 +345,13 @@ size_t dlmalloc_usable_size(void* ptr) {
+@@ -346,10 +346,13 @@ size_t dlmalloc_usable_size(void* ptr) {
  }
  
  // In L we added a public pthread_gettid_np, but some apps were using the private API.
@@ -18,7 +42,7 @@ index e9a5b5b..ef3d3f7 100644
  // so export this compatibility shim that simply calls malloc.
  void* dlmalloc(size_t size) {
 diff --git a/libc/libc.map.txt b/libc/libc.map.txt
-index 4bfb8a2..1d81c3c 100644
+index 7397b68..6bbf113 100644
 --- a/libc/libc.map.txt
 +++ b/libc/libc.map.txt
 @@ -122,6 +122,7 @@ LIBC {

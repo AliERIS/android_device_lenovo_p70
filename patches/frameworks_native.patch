@@ -1,20 +1,24 @@
 diff --git a/libs/binder/Parcel.cpp b/libs/binder/Parcel.cpp
-index 5db1627..c91197a 100644
+index ed0bca2..e93b0ad 100644
 --- a/libs/binder/Parcel.cpp
 +++ b/libs/binder/Parcel.cpp
-@@ -75,8 +75,8 @@ static size_t pad_size(size_t s) {
+@@ -77,11 +77,11 @@ static size_t pad_size(size_t s) {
  
  namespace android {
  
 -// many things compile this into prebuilts on the stack
--static_assert(sizeof(Parcel) == 60 || sizeof(Parcel) == 120);
 +// many things compile this into prebuilts on the stack (packed for Oreo/Pie MTK blobs)
-+static_assert(sizeof(Parcel) == 52 || sizeof(Parcel) == 104);
+ #ifdef __LP64__
+-static_assert(sizeof(Parcel) == 120);
++static_assert(sizeof(Parcel) == 104);
+ #else
+-static_assert(sizeof(Parcel) == 60);
++static_assert(sizeof(Parcel) == 52);
+ #endif
  
- static pthread_mutex_t gParcelGlobalAllocSizeLock = PTHREAD_MUTEX_INITIALIZER;
- static size_t gParcelGlobalAllocSize = 0;
-@@ -2745,6 +2745,8 @@ void Parcel::initState()
-     mOpenAshmemSize = 0;
+ static std::atomic<size_t> gParcelGlobalAllocCount;
+@@ -2676,6 +2676,8 @@ void Parcel::initState()
+     mOwner = nullptr;
      mWorkSourceRequestHeaderPosition = 0;
      mRequestHeaderPresent = false;
 +    static_assert(sizeof(Parcel) == (sizeof(void*) == 8 ? 104 : 52),
@@ -22,31 +26,49 @@ index 5db1627..c91197a 100644
  
      // racing multiple init leads only to multiple identical write
      if (gMaxFds == 0) {
+@@ -2691,8 +2693,10 @@ void Parcel::initState()
+ }
+ 
+ void Parcel::scanForFds() const {
+-    status_t status = hasFileDescriptorsInRange(0, dataSize(), &mHasFds);
++    bool hasFds = false;
++    status_t status = hasFileDescriptorsInRange(0, dataSize(), &hasFds);
+     ALOGE_IF(status != NO_ERROR, "Error %d calling hasFileDescriptorsInRange()", status);
++    mHasFds = hasFds;
+     mFdsKnown = true;
+ }
+ 
 diff --git a/libs/binder/include/binder/Parcel.h b/libs/binder/include/binder/Parcel.h
-index 4b1179f..cf824f4 100644
+index 1b3b6f7..4748fcb 100644
 --- a/libs/binder/include/binder/Parcel.h
 +++ b/libs/binder/include/binder/Parcel.h
-@@ -525,14 +525,12 @@ private:
+@@ -1255,19 +1255,13 @@ private:
      size_t              mObjectsSize;
      size_t              mObjectsCapacity;
      mutable size_t      mNextObjectHint;
 -    mutable bool        mObjectsSorted;
 -
 -    mutable bool        mRequestHeaderPresent;
+-
 -    mutable size_t      mWorkSourceRequestHeaderPosition;
 -
 -    mutable bool        mFdsKnown;
 -    mutable bool        mHasFds;
 -    bool                mAllowFds;
+-
+-    // if this parcelable is involved in a secure transaction, force the
+-    // data to be overridden with zero when deallocated
+-    mutable bool        mDeallocZero;
 +    mutable uint32_t    mObjectsSorted : 1;
 +    mutable uint32_t    mFdsKnown : 1;
 +    mutable uint32_t    mHasFds : 1;
 +    uint32_t            mAllowFds : 1;
++    mutable uint32_t    mDeallocZero : 1;
 +    mutable uint32_t    mRequestHeaderPresent : 1;
-+    mutable uint32_t    mWorkSourceRequestHeaderPosition : 27;
++    mutable uint32_t    mWorkSourceRequestHeaderPosition : 26;
  
      release_func        mOwner;
-     void*               mOwnerCookie;
+ 
 diff --git a/libs/gui/BufferItemConsumer.cpp b/libs/gui/BufferItemConsumer.cpp
 index f50bc20..d5db90c 100644
 --- a/libs/gui/BufferItemConsumer.cpp
@@ -88,11 +110,11 @@ index c1d92a2..6d02b33 100644
  void BufferQueue::createBufferHubQueue(sp<IGraphicBufferProducer>* outProducer,
                                         sp<IGraphicBufferConsumer>* outConsumer) {
 diff --git a/libs/gui/SurfaceComposerClient.cpp b/libs/gui/SurfaceComposerClient.cpp
-index d2c9621..2a95c41 100644
+index 05beb07..dab394a 100644
 --- a/libs/gui/SurfaceComposerClient.cpp
 +++ b/libs/gui/SurfaceComposerClient.cpp
-@@ -746,6 +746,10 @@ sp<IBinder> SurfaceComposerClient::getInternalDisplayToken() {
-     return ComposerService::getComposerService()->getInternalDisplayToken();
+@@ -1108,6 +1108,10 @@ sp<IBinder> SurfaceComposerClient::getInternalDisplayToken() {
+     return instance.getInternalDisplayToken();
  }
  
 +sp<IBinder> SurfaceComposerClient::getBuiltInDisplay(int32_t id) {
@@ -143,10 +165,10 @@ index 91f80d2..db37203 100644
      // Creates an IGraphicBufferProducer and IGraphicBufferConsumer pair backed by BufferHub.
      static void createBufferHubQueue(sp<IGraphicBufferProducer>* outProducer,
 diff --git a/libs/gui/include/gui/SurfaceComposerClient.h b/libs/gui/include/gui/SurfaceComposerClient.h
-index 2e189e5..6e6aa66 100644
+index 9033e17..1343191 100644
 --- a/libs/gui/include/gui/SurfaceComposerClient.h
 +++ b/libs/gui/include/gui/SurfaceComposerClient.h
-@@ -306,6 +306,7 @@ public:
+@@ -364,6 +364,7 @@ public:
      //! Get token for a physical display given its stable ID
      static sp<IBinder> getPhysicalDisplayToken(PhysicalDisplayId displayId);
      static sp<IBinder> getInternalDisplayToken();
@@ -155,10 +177,10 @@ index 2e189e5..6e6aa66 100644
      static status_t enableVSyncInjections(bool enable);
  
 diff --git a/libs/renderengine/gl/GLESRenderEngine.cpp b/libs/renderengine/gl/GLESRenderEngine.cpp
-index 0285c2f..86d27a7 100644
+index 6dc01b9..a70d837 100644
 --- a/libs/renderengine/gl/GLESRenderEngine.cpp
 +++ b/libs/renderengine/gl/GLESRenderEngine.cpp
-@@ -884,6 +884,10 @@ status_t GLESRenderEngine::bindFrameBuffer(Framebuffer* framebuffer) {
+@@ -946,6 +946,10 @@ status_t GLESRenderEngine::bindFrameBuffer(Framebuffer* framebuffer) {
      ATRACE_CALL();
      GLFramebuffer* glFramebuffer = static_cast<GLFramebuffer*>(framebuffer);
      EGLImageKHR eglImage = glFramebuffer->getEGLImage();
@@ -169,7 +191,7 @@ index 0285c2f..86d27a7 100644
      uint32_t textureName = glFramebuffer->getTextureName();
      uint32_t framebufferName = glFramebuffer->getFramebufferName();
  
-@@ -991,6 +995,9 @@ bool GLESRenderEngine::useProtectedContext(bool useProtectedContext) {
+@@ -1044,6 +1048,9 @@ void GLESRenderEngine::useProtectedContext(bool useProtectedContext) {
  EGLImageKHR GLESRenderEngine::createFramebufferImageIfNeeded(ANativeWindowBuffer* nativeBuffer,
                                                               bool isProtected,
                                                               bool useFramebufferCache) {
@@ -180,7 +202,7 @@ index 0285c2f..86d27a7 100644
      if (useFramebufferCache) {
          std::lock_guard<std::mutex> lock(mFramebufferImageCacheMutex);
 diff --git a/libs/ui/Fence.cpp b/libs/ui/Fence.cpp
-index 33ab7c4..aae4d24 100644
+index cc96f83..3933576 100644
 --- a/libs/ui/Fence.cpp
 +++ b/libs/ui/Fence.cpp
 @@ -45,6 +45,8 @@ Fence::Fence(base::unique_fd fenceFd) :
@@ -248,7 +270,7 @@ index 3732fee..ece966b 100644
                               int32_t* outBytesPerStride) {
      const Rect lockBounds(width, height);
 diff --git a/libs/ui/GraphicBufferMapper.cpp b/libs/ui/GraphicBufferMapper.cpp
-index d20bd7a..1a8b6a2 100644
+index a98e697..6a778dc 100644
 --- a/libs/ui/GraphicBufferMapper.cpp
 +++ b/libs/ui/GraphicBufferMapper.cpp
 @@ -124,6 +124,11 @@ status_t GraphicBufferMapper::freeBuffer(buffer_handle_t handle)
@@ -571,20 +593,20 @@ index e01309b..a461305 100644
  
  Rect const* Region::getArray(size_t* count) const {
 diff --git a/libs/ui/include/ui/Fence.h b/libs/ui/include/ui/Fence.h
-index 6efecd3..74efef6 100644
+index 9aae145..2069676 100644
 --- a/libs/ui/include/ui/Fence.h
 +++ b/libs/ui/include/ui/Fence.h
-@@ -144,7 +144,7 @@ public:
+@@ -148,7 +148,7 @@ public:
  private:
      // Only allow instantiation using ref counting.
      friend class LightRefBase<Fence>;
--    ~Fence() = default;
-+    ~Fence();
+-    virtual ~Fence() = default;
++    virtual ~Fence();
  
-     base::unique_fd mFenceFd;
- };
+     // Allow mocking for unit testing
+     friend class mock::MockFence;
 diff --git a/libs/ui/include/ui/GraphicBuffer.h b/libs/ui/include/ui/GraphicBuffer.h
-index 013505a..6683347 100644
+index 57be686..8148948 100644
 --- a/libs/ui/include/ui/GraphicBuffer.h
 +++ b/libs/ui/include/ui/GraphicBuffer.h
 @@ -141,7 +141,13 @@ public:
@@ -613,7 +635,7 @@ index 013505a..6683347 100644
      status_t lock(uint32_t inUsage, const Rect& rect, void** vaddr,
                    int32_t* outBytesPerPixel = nullptr, int32_t* outBytesPerStride = nullptr);
 diff --git a/libs/ui/include/ui/GraphicBufferMapper.h b/libs/ui/include/ui/GraphicBufferMapper.h
-index 837e3d8..caccadd 100644
+index 507fa35..207bc1a 100644
 --- a/libs/ui/include/ui/GraphicBufferMapper.h
 +++ b/libs/ui/include/ui/GraphicBufferMapper.h
 @@ -64,8 +64,9 @@ public:
@@ -628,15 +650,16 @@ index 837e3d8..caccadd 100644
      status_t lockYCbCr(buffer_handle_t handle,
              uint32_t usage, const Rect& bounds, android_ycbcr *ycbcr);
 diff --git a/libs/ui/include/ui/Region.h b/libs/ui/include/ui/Region.h
-index 6bb7b8d..c2f0dd7 100644
+index 927c334..75f46d9 100644
 --- a/libs/ui/include/ui/Region.h
 +++ b/libs/ui/include/ui/Region.h
-@@ -21,13 +21,13 @@
+@@ -21,14 +21,14 @@
  #include <sys/types.h>
  #include <ostream>
  
 +#include <utils/Vector.h>
 +
+ #include <math/HashCombine.h>
  #include <ui/Rect.h>
  #include <utils/Flattenable.h>
  
@@ -647,7 +670,7 @@ index 6bb7b8d..c2f0dd7 100644
  #include <string>
  
  namespace android {
-@@ -180,7 +180,7 @@ private:
+@@ -181,7 +181,7 @@ private:
      // with an extra Rect as the last element which is set to the
      // bounds of the region. However, if the region is
      // a simple Rect then mStorage contains only that rect.
@@ -656,21 +679,42 @@ index 6bb7b8d..c2f0dd7 100644
  };
  
  
+diff --git a/services/gpuservice/gpuwork/GpuWork.cpp b/services/gpuservice/gpuwork/GpuWork.cpp
+index 974ae38..303aa56 100644
+--- a/services/gpuservice/gpuwork/GpuWork.cpp
++++ b/services/gpuservice/gpuwork/GpuWork.cpp
+@@ -118,6 +118,11 @@ GpuWork::~GpuWork() {
+ }
+ 
+ void GpuWork::initialize() {
++    if (access("/sys/fs/bpf/map_gpu_work_gpu_work_map", F_OK) != 0) {
++        ALOGI("BPF gpu_work map not present, skipping GpuWork initialization");
++        return;
++    }
++
+     // Make sure BPF programs are loaded.
+     bpf::waitForProgsLoaded();
+ 
 diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
-index 878761b..f88c26e 100644
+index 96b85d1..7f2f171 100644
 --- a/services/surfaceflinger/SurfaceFlinger.cpp
 +++ b/services/surfaceflinger/SurfaceFlinger.cpp
-@@ -5813,6 +5813,13 @@ status_t SurfaceFlinger::captureScreenCommon(RenderArea& renderArea,
-             getFactory().createGraphicBuffer(renderArea.getReqWidth(), renderArea.getReqHeight(),
-                                              static_cast<android_pixel_format>(reqPixelFormat), 1,
-                                              usage, "screenshot");
-+    if (*outBuffer == nullptr || (*outBuffer)->initCheck() != OK ||
-+        (*outBuffer)->handle == nullptr) {
-+        ALOGE("captureScreenCommon: failed to allocate capture GraphicBuffer (%dx%d fmt=%d)",
-+              renderArea.getReqWidth(), renderArea.getReqHeight(),
-+              static_cast<int>(reqPixelFormat));
-+        return NO_MEMORY;
-+    }
+@@ -6688,13 +6688,14 @@ ftl::SharedFuture<FenceResult> SurfaceFlinger::captureScreenCommon(
+                                              static_cast<android_pixel_format>(reqPixelFormat),
+                                              1 /* layerCount */, usage, "screenshot");
  
-     return captureScreenCommon(renderArea, traverseLayers, *outBuffer, useIdentityTransform,
-                                false /* regionSampling */, outCapturedSecureLayers);
+-    const status_t bufferStatus = buffer->initCheck();
+-    if (bufferStatus != OK) {
++    if (buffer == nullptr || buffer->initCheck() != OK || buffer->handle == nullptr) {
+         // Animations may end up being really janky, but don't crash here.
+         // Otherwise an irreponsible process may cause an SF crash by allocating
+         // too much.
+-        ALOGE("%s: Buffer failed to allocate: %d", __func__, bufferStatus);
+-        return ftl::yield<FenceResult>(base::unexpected(bufferStatus)).share();
++        ALOGE("%s: Buffer failed to allocate: %d", __func__,
++              buffer ? buffer->initCheck() : NO_MEMORY);
++        return ftl::yield<FenceResult>(base::unexpected(buffer ? buffer->initCheck() : NO_MEMORY))
++                .share();
+     }
+     const std::shared_ptr<renderengine::ExternalTexture> texture = std::make_shared<
+             renderengine::impl::ExternalTexture>(buffer, getRenderEngine(),

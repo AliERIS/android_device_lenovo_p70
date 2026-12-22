@@ -18,7 +18,7 @@ include $(BUILD_SHARED_LIBRARY)
 
 include $(CLEAR_VARS)
 LOCAL_SRC_FILES := libshim_sensor.cpp
-LOCAL_SHARED_LIBRARIES := libsensor libutils
+LOCAL_SHARED_LIBRARIES := libsensor libutils libdl
 LOCAL_MODULE := libshim_sensor
 LOCAL_MODULE_TAGS := optional
 LOCAL_MULTILIB := both
