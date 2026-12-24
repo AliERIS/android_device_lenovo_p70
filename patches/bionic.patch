@@ -1,8 +1,8 @@
 diff --git a/libc/Android.bp b/libc/Android.bp
-index 544a1e0..a2d1f77 100644
+index fd14aea..7578b01 100644
 --- a/libc/Android.bp
 +++ b/libc/Android.bp
-@@ -141,9 +141,6 @@ cc_defaults {
+@@ -113,9 +113,6 @@ cc_defaults {
                  malloc_pattern_fill_contents: {
                      cflags: ["-DSCUDO_PATTERN_FILL_CONTENTS"],
                  },
@@ -12,7 +12,7 @@ index 544a1e0..a2d1f77 100644
              },
          },
      },
-@@ -194,9 +191,6 @@ cc_defaults {
+@@ -170,9 +167,6 @@ cc_defaults {
          lib64: {
              product_variables: libc_scudo_product_variables,
          },
@@ -22,6 +22,20 @@ index 544a1e0..a2d1f77 100644
      },
  }
  
+diff --git a/libc/SYSCALLS.TXT b/libc/SYSCALLS.TXT
+index 0db5d79..eb05eab 100644
+--- a/libc/SYSCALLS.TXT
++++ b/libc/SYSCALLS.TXT
+@@ -162,7 +162,8 @@ int linkat(int, const char*, int, const char*, int)  all
+ int mkdirat(int, const char*, mode_t)  all
+ int mknodat(int, const char*, mode_t, dev_t)  all
+ ssize_t readlinkat(int, const char*, char*, size_t)  all
+-int renameat2(int, const char*, int, const char*, unsigned)  all
++int __renameat:renameat(int, const char*, int, const char*)  all
++int __renameat2:renameat2(int, const char*, int, const char*, unsigned)  all
+ int symlinkat(const char*, int, const char*)  all
+ int unlinkat(int, const char*, int)   all
+ int utimensat(int, const char*, const struct timespec times[2], int)  all
 diff --git a/libc/bionic/ndk_cruft.cpp b/libc/bionic/ndk_cruft.cpp
 index b15a317..93767d4 100644
 --- a/libc/bionic/ndk_cruft.cpp
@@ -41,8 +55,41 @@ index b15a317..93767d4 100644
  // Older versions of apportable used dlmalloc directly instead of malloc,
  // so export this compatibility shim that simply calls malloc.
  void* dlmalloc(size_t size) {
+diff --git a/libc/bionic/rename.cpp b/libc/bionic/rename.cpp
+index 89786f7..8018776 100644
+--- a/libc/bionic/rename.cpp
++++ b/libc/bionic/rename.cpp
+@@ -26,13 +26,26 @@
+  * SUCH DAMAGE.
+  */
+ 
++#include <errno.h>
+ #include <fcntl.h>
+ #include <stdio.h>
+ 
++extern "C" int __renameat(int, const char*, int, const char*);
++extern "C" int __renameat2(int, const char*, int, const char*, unsigned);
++
+ int rename(const char* old_path, const char* new_path) {
+-  return renameat2(AT_FDCWD, old_path, AT_FDCWD, new_path, 0);
++  return __renameat(AT_FDCWD, old_path, AT_FDCWD, new_path);
+ }
+ 
+ int renameat(int old_dir_fd, const char* old_path, int new_dir_fd, const char* new_path) {
+-  return renameat2(old_dir_fd, old_path, new_dir_fd, new_path, 0);
++  return __renameat(old_dir_fd, old_path, new_dir_fd, new_path);
++}
++
++int renameat2(int old_dir_fd, const char* old_path, int new_dir_fd, const char* new_path,
++              unsigned flags) {
++  int rc = __renameat2(old_dir_fd, old_path, new_dir_fd, new_path, flags);
++  if (rc == -1 && errno == ENOSYS && flags == 0) {
++    return __renameat(old_dir_fd, old_path, new_dir_fd, new_path);
++  }
++  return rc;
+ }
 diff --git a/libc/libc.map.txt b/libc/libc.map.txt
-index 7397b68..6bbf113 100644
+index 2c8ec07..42ef94e 100644
 --- a/libc/libc.map.txt
 +++ b/libc/libc.map.txt
 @@ -122,6 +122,7 @@ LIBC {
@@ -53,3 +100,28 @@ index 7397b68..6bbf113 100644
      __ptrace; # arm x86
      __putlong;
      __putshort;
+diff --git a/linker/linker.cpp b/linker/linker.cpp
+index f9bb029..52a4b69 100644
+--- a/linker/linker.cpp
++++ b/linker/linker.cpp
+@@ -728,8 +728,18 @@ void parse_LD_SHIM_LIBS(const char* path) {
+       } else if (realpath(pieces[0].c_str(), buf) != nullptr) {
+         resolved_path = buf;
+       }
+-      auto desc = std::pair<std::string, std::string>(resolved_path, pieces[1]);
+-      g_ld_all_shim_libs.push_back(desc);
++      auto add_shim = [&](const std::string& target_path) {
++        for (const auto& existing : g_ld_all_shim_libs) {
++          if (existing.first == target_path && existing.second == pieces[1]) {
++            return;
++          }
++        }
++        g_ld_all_shim_libs.emplace_back(target_path, pieces[1]);
++      };
++      add_shim(resolved_path);
++      if (resolved_path != pieces[0]) {
++        add_shim(pieces[0]);
++      }
+     }
+   }
+   reset_g_active_shim_libs();

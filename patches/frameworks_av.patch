@@ -1,8 +1,8 @@
 diff --git a/camera/Android.bp b/camera/Android.bp
-index 3e28e4f..dc8bf97 100644
+index d0f8e7e..63a58cf 100644
 --- a/camera/Android.bp
 +++ b/camera/Android.bp
-@@ -74,6 +74,7 @@ cc_library_shared {
+@@ -94,6 +94,7 @@ cc_library {
          "ICamera.cpp",
          "ICameraClient.cpp",
          "ICameraRecordingProxy.cpp",
@@ -11,10 +11,10 @@ index 3e28e4f..dc8bf97 100644
          "camera2/ConcurrentCamera.cpp",
          "camera2/OutputConfiguration.cpp",
 diff --git a/camera/Camera.cpp b/camera/Camera.cpp
-index 2244682..8164031 100644
+index 6b040ab..77288ea 100644
 --- a/camera/Camera.cpp
 +++ b/camera/Camera.cpp
-@@ -25,6 +25,7 @@
+@@ -24,6 +24,7 @@
  #include <binder/IMemory.h>
  
  #include <Camera.h>
@@ -22,7 +22,7 @@ index 2244682..8164031 100644
  #include <android/hardware/ICameraService.h>
  #include <android/hardware/ICamera.h>
  
-@@ -158,6 +159,10 @@ void Camera::stopPreview()
+@@ -157,6 +158,10 @@ void Camera::stopPreview()
  void Camera::stopRecording()
  {
      ALOGV("stopRecording");
@@ -33,7 +33,7 @@ index 2244682..8164031 100644
      sp <::android::hardware::ICamera> c = mCamera;
      if (c == 0) return;
      c->stopRecording();
-@@ -265,6 +270,12 @@ void Camera::setListener(const sp<CameraListener>& listener)
+@@ -264,6 +269,12 @@ void Camera::setListener(const sp<CameraListener>& listener)
      mListener = listener;
  }
  
@@ -46,7 +46,7 @@ index 2244682..8164031 100644
  void Camera::setPreviewCallbackFlags(int flag)
  {
      ALOGV("setPreviewCallbackFlags");
-@@ -318,6 +329,19 @@ void Camera::dataCallback(int32_t msgType, const sp<IMemory>& dataPtr,
+@@ -317,6 +328,19 @@ void Camera::dataCallback(int32_t msgType, const sp<IMemory>& dataPtr,
  // callback from camera service when timestamped frame is ready
  void Camera::dataCallbackTimestamp(nsecs_t timestamp, int32_t msgType, const sp<IMemory>& dataPtr)
  {
@@ -66,7 +66,7 @@ index 2244682..8164031 100644
      sp<CameraListener> listener;
      {
          Mutex::Autolock _l(mLock);
-@@ -334,6 +358,19 @@ void Camera::dataCallbackTimestamp(nsecs_t timestamp, int32_t msgType, const sp<
+@@ -333,6 +357,19 @@ void Camera::dataCallbackTimestamp(nsecs_t timestamp, int32_t msgType, const sp<
  
  void Camera::recordingFrameHandleCallbackTimestamp(nsecs_t timestamp, native_handle_t* handle)
  {
@@ -86,7 +86,7 @@ index 2244682..8164031 100644
      sp<CameraListener> listener;
      {
          Mutex::Autolock _l(mLock);
-@@ -352,6 +389,19 @@ void Camera::recordingFrameHandleCallbackTimestampBatch(
+@@ -351,6 +388,19 @@ void Camera::recordingFrameHandleCallbackTimestampBatch(
          const std::vector<nsecs_t>& timestamps,
          const std::vector<native_handle_t*>& handles)
  {
@@ -106,7 +106,7 @@ index 2244682..8164031 100644
      sp<CameraListener> listener;
      {
          Mutex::Autolock _l(mLock);
-@@ -371,9 +421,10 @@ sp<ICameraRecordingProxy> Camera::getRecordingProxy() {
+@@ -370,9 +420,10 @@ sp<ICameraRecordingProxy> Camera::getRecordingProxy() {
      return new RecordingProxy(this);
  }
  
@@ -118,7 +118,7 @@ index 2244682..8164031 100644
      mCamera->reconnect();
      return mCamera->startRecording();
  }
-@@ -384,6 +435,23 @@ void Camera::RecordingProxy::stopRecording()
+@@ -383,6 +434,23 @@ void Camera::RecordingProxy::stopRecording()
      mCamera->stopRecording();
  }
  
@@ -477,12 +477,12 @@ index 0000000..66faf8f
 +}; // namespace android
 +
 diff --git a/camera/cameraserver/Android.bp b/camera/cameraserver/Android.bp
-index 094a3c1..1c27c6e 100644
+index 6862cb1..64dace9 100644
 --- a/camera/cameraserver/Android.bp
 +++ b/camera/cameraserver/Android.bp
-@@ -48,7 +48,7 @@ cc_binary {
-         "android.hardware.camera.device@3.2",
-         "android.hardware.camera.device@3.4",
+@@ -51,7 +51,7 @@ cc_binary {
+     static_libs: [
+         "libcameraservice",
      ],
 -    compile_multilib: "first",
 +    compile_multilib: "32",
@@ -490,7 +490,7 @@ index 094a3c1..1c27c6e 100644
          "-Wall",
          "-Wextra",
 diff --git a/camera/cameraserver/cameraserver.rc b/camera/cameraserver/cameraserver.rc
-index 8f51458..52b1405 100644
+index e307653..c4e53b4 100644
 --- a/camera/cameraserver/cameraserver.rc
 +++ b/camera/cameraserver/cameraserver.rc
 @@ -1,7 +1,7 @@
@@ -503,7 +503,7 @@ index 8f51458..52b1405 100644
      task_profiles CameraServiceCapacity MaxPerformance
      rlimit rtprio 10 10
 diff --git a/camera/include/camera/Camera.h b/camera/include/camera/Camera.h
-index 21b57af..cbe4385 100644
+index 6655f82..0b7afce 100644
 --- a/camera/include/camera/Camera.h
 +++ b/camera/include/camera/Camera.h
 @@ -24,6 +24,7 @@
@@ -640,7 +640,7 @@ index 0000000..da03c56
 +
 +#endif
 diff --git a/media/libaudiohal/Android.bp b/media/libaudiohal/Android.bp
-index 5f63e8d..aa1d825 100644
+index b8d0998..e4a11a3 100644
 --- a/media/libaudiohal/Android.bp
 +++ b/media/libaudiohal/Android.bp
 @@ -23,6 +23,7 @@ cc_library_shared {
@@ -648,44 +648,46 @@ index 5f63e8d..aa1d825 100644
  
      required: [
 +        "libaudiohal@2.0",
-         "libaudiohal@4.0",
          "libaudiohal@5.0",
          "libaudiohal@6.0",
-diff --git a/media/libaudiohal/FactoryHalHidl.cpp b/media/libaudiohal/FactoryHalHidl.cpp
-index 590fec5..46b6bd7 100644
---- a/media/libaudiohal/FactoryHalHidl.cpp
-+++ b/media/libaudiohal/FactoryHalHidl.cpp
-@@ -36,12 +36,13 @@ namespace {
+         "libaudiohal@7.0",
+diff --git a/media/libaudiohal/FactoryHal.cpp b/media/libaudiohal/FactoryHal.cpp
+index 15cb297..c922dd1 100644
+--- a/media/libaudiohal/FactoryHal.cpp
++++ b/media/libaudiohal/FactoryHal.cpp
+@@ -50,12 +50,13 @@ using InterfaceName = std::pair<std::string, std::string>;
+  * This list need to keep sync with AudioHalVersionInfo.VERSIONS in
+  * media/java/android/media/AudioHalVersionInfo.java.
   */
- #define CONC_VERSION(maj, min) #maj "." #min
- #define DECLARE_VERSION(maj, min) std::make_pair(std::make_pair(maj, min), CONC_VERSION(maj, min))
--static constexpr std::array<std::pair<std::pair<int, int>, const char*>, 5> sAudioHALVersions = {
-+static constexpr std::array<std::pair<std::pair<int, int>, const char*>, 6> sAudioHALVersions = {
-     DECLARE_VERSION(7, 1),
-     DECLARE_VERSION(7, 0),
-     DECLARE_VERSION(6, 0),
-     DECLARE_VERSION(5, 0),
--    DECLARE_VERSION(4, 0)
-+    DECLARE_VERSION(4, 0),
-+    DECLARE_VERSION(2, 0)
+-static const std::array<AudioHalVersionInfo, 5> sAudioHALVersions = {
++static const std::array<AudioHalVersionInfo, 6> sAudioHALVersions = {
+     AudioHalVersionInfo(AudioHalVersionInfo::Type::AIDL, 1, 0),
+     AudioHalVersionInfo(AudioHalVersionInfo::Type::HIDL, 7, 1),
+     AudioHalVersionInfo(AudioHalVersionInfo::Type::HIDL, 7, 0),
+     AudioHalVersionInfo(AudioHalVersionInfo::Type::HIDL, 6, 0),
+     AudioHalVersionInfo(AudioHalVersionInfo::Type::HIDL, 5, 0),
++    AudioHalVersionInfo(AudioHalVersionInfo::Type::HIDL, 2, 0),
  };
  
- bool createHalService(const std::string& version, const std::string& interface,
+ static const std::map<AudioHalVersionInfo::Type, InterfaceName> sDevicesHALInterfaces = {
 diff --git a/media/libaudiohal/impl/Android.bp b/media/libaudiohal/impl/Android.bp
-index d30883a..e53289c 100644
+index 4d81f77..cca19a6 100644
 --- a/media/libaudiohal/impl/Android.bp
 +++ b/media/libaudiohal/impl/Android.bp
-@@ -68,6 +68,29 @@ cc_defaults {
+@@ -82,6 +82,32 @@ cc_defaults {
      ],
  }
  
 +cc_library_shared {
 +    name: "libaudiohal@2.0",
-+    defaults: ["libaudiohal_default"],
++    defaults: [
++        "libaudiohal_default",
++        "libaudiohal_hidl_default",
++    ],
 +    srcs: [
 +        ":audio_core_hal_client_sources",
-+        ":audio_effect_hal_client_sources",
-+        "EffectsFactoryHalHidlEntry.cpp",
++        ":audio_effect_hidl_hal_client_sources",
++        "EffectsFactoryHalEntry.cpp",
 +    ],
 +    shared_libs: [
 +        "android.hardware.audio.common@2.0",
@@ -699,29 +701,29 @@ index d30883a..e53289c 100644
 +        "-DMAJOR_VERSION=2",
 +        "-DMINOR_VERSION=0",
 +        "-include common/all-versions/VersionMacro.h",
-+    ]
++    ],
 +}
 +
  cc_library_shared {
-     name: "libaudiohal@4.0",
-     defaults: ["libaudiohal_default"],
+     name: "libaudiohal@5.0",
+     defaults: [
 diff --git a/media/libaudiohal/impl/DeviceHalHidl.cpp b/media/libaudiohal/impl/DeviceHalHidl.cpp
-index 0cdf621..ac740ef 100644
+index ea4258c..d9c1d5a 100644
 --- a/media/libaudiohal/impl/DeviceHalHidl.cpp
 +++ b/media/libaudiohal/impl/DeviceHalHidl.cpp
-@@ -516,6 +516,11 @@ status_t DeviceHalHidl::removeDeviceEffect(
- status_t DeviceHalHidl::setConnectedState(const struct audio_port_v7 *port, bool connected) {
-     TIME_CHECK();
-     if (mDevice == 0) return NO_INIT;
+@@ -602,6 +602,11 @@ status_t DeviceHalHidl::setConnectedState(const struct audio_port_v7 *port, bool
+         supportsSetConnectedState7_1 = false;
+     }
+ #endif
 +#if MAJOR_VERSION == 2
 +    (void)port;
 +    (void)connected;
 +    return INVALID_OPERATION;
 +#else
- #if MAJOR_VERSION == 7 && MINOR_VERSION == 1
-     if (supportsSetConnectedState7_1) {
-         AudioPort hidlPort;
-@@ -538,11 +543,17 @@ status_t DeviceHalHidl::setConnectedState(const struct audio_port_v7 *port, bool
+     DeviceAddress hidlAddress;
+     if (status_t result = CoreUtils::deviceAddressFromHal(
+                     port->ext.device.type, port->ext.device.address, &hidlAddress);
+@@ -609,11 +614,17 @@ status_t DeviceHalHidl::setConnectedState(const struct audio_port_v7 *port, bool
          return result;
      }
      return processReturn("setConnectedState", mDevice->setConnectedState(hidlAddress, connected));
@@ -739,7 +741,7 @@ index 0cdf621..ac740ef 100644
      audio_hw_sync_t value;
      Result result;
      Return<void> ret = mDevice->getHwAvSync([&value, &result](Result r, audio_hw_sync_t v) {
-@@ -551,6 +562,7 @@ error::Result<audio_hw_sync_t> DeviceHalHidl::getHwAvSync() {
+@@ -622,6 +633,7 @@ error::Result<audio_hw_sync_t> DeviceHalHidl::getHwAvSync() {
      });
      RETURN_IF_ERROR(processReturn("getHwAvSync", ret, result));
      return value;
@@ -748,22 +750,14 @@ index 0cdf621..ac740ef 100644
  
  status_t DeviceHalHidl::dump(int fd, const Vector<String16>& args) {
 diff --git a/media/libaudiohal/impl/DevicesFactoryHalHidl.cpp b/media/libaudiohal/impl/DevicesFactoryHalHidl.cpp
-index 4069a6b..0dfe491 100644
+index 1cac9da..801b64d 100644
 --- a/media/libaudiohal/impl/DevicesFactoryHalHidl.cpp
 +++ b/media/libaudiohal/impl/DevicesFactoryHalHidl.cpp
-@@ -114,6 +114,7 @@ status_t DevicesFactoryHalHidl::openDevice(const char *name, sp<DeviceHalInterfa
+@@ -119,6 +119,20 @@ status_t DevicesFactoryHalHidl::openDevice(const char *name, sp<DeviceHalInterfa
      Result retval = Result::NOT_INITIALIZED;
      for (const auto& factory : factories) {
          Return<void> ret;
-+#if MAJOR_VERSION >= 4
-         if (strcmp(name, AUDIO_HARDWARE_MODULE_ID_PRIMARY) == 0) {
-             // In V7.1 it's not possible to cast IDevice back to IPrimaryDevice,
-             // thus openPrimaryDevice must be used.
-@@ -144,6 +145,20 @@ status_t DevicesFactoryHalHidl::openDevice(const char *name, sp<DeviceHalInterfa
-                         }
-                     });
-         }
-+#else
++#if MAJOR_VERSION == 2
 +        ret = factory->openDevice(
 +                hidlId,
 +                [&](Result r,
@@ -776,12 +770,20 @@ index 4069a6b..0dfe491 100644
 +                                                     : new DeviceHalHidl(result);
 +                    }
 +                });
++#else
+         if (strcmp(name, AUDIO_HARDWARE_MODULE_ID_PRIMARY) == 0) {
+             // In V7.1 it's not possible to cast IDevice back to IPrimaryDevice,
+             // thus openPrimaryDevice must be used.
+@@ -149,6 +163,7 @@ status_t DevicesFactoryHalHidl::openDevice(const char *name, sp<DeviceHalInterfa
+                         }
+                     });
+         }
 +#endif
          if (!ret.isOk()) return FAILED_TRANSACTION;
          switch (retval) {
              // Device was found and was initialized successfully.
 diff --git a/media/libmedia/Android.bp b/media/libmedia/Android.bp
-index 5c90e02..55a7cf0 100644
+index 53794f4..11b4ebf 100644
 --- a/media/libmedia/Android.bp
 +++ b/media/libmedia/Android.bp
 @@ -144,6 +144,7 @@ cc_library_shared {
@@ -816,7 +818,7 @@ index 5c90e02..55a7cf0 100644
      ],
  
      sanitize: {
-@@ -336,6 +340,7 @@ cc_library {
+@@ -340,6 +344,7 @@ cc_library {
          "StringArray.cpp",
          "NdkMediaFormatPriv.cpp",
          "NdkMediaErrorPriv.cpp",
@@ -824,7 +826,7 @@ index 5c90e02..55a7cf0 100644
      ],
  
      aidl: {
-@@ -407,6 +412,7 @@ cc_library {
+@@ -409,6 +414,7 @@ cc_library {
          "-Werror",
          "-Wno-error=deprecated-declarations",
          "-Wall",
@@ -833,7 +835,7 @@ index 5c90e02..55a7cf0 100644
  
      version_script: "exports.lds",
 diff --git a/media/libmedia/MediaProfiles.cpp b/media/libmedia/MediaProfiles.cpp
-index 85768bd..677f86d 100644
+index 5aa9adc..d401f4b 100644
 --- a/media/libmedia/MediaProfiles.cpp
 +++ b/media/libmedia/MediaProfiles.cpp
 @@ -113,6 +113,9 @@ const MediaProfiles::NameToTagMap MediaProfiles::sAudioEncoderNameMap[] = {
@@ -1037,10 +1039,10 @@ index 0000000..06a4384
 +
 +} // namespace android
 diff --git a/media/libstagefright/CameraSource.cpp b/media/libstagefright/CameraSource.cpp
-index 967c316..e1c4aae 100644
+index 4441121..2d8c56c 100644
 --- a/media/libstagefright/CameraSource.cpp
 +++ b/media/libstagefright/CameraSource.cpp
-@@ -46,6 +46,88 @@ namespace android {
+@@ -47,6 +47,88 @@ namespace android {
  
  static const int64_t CAMERA_SOURCE_TIMEOUT_NS = 3000000000LL;
  
@@ -1129,7 +1131,7 @@ index 967c316..e1c4aae 100644
  static int32_t getColorFormat(const char* colorFormat) {
      if (!colorFormat) {
          ALOGE("Invalid color format");
-@@ -97,10 +179,12 @@ CameraSource *CameraSource::CreateFromCamera(
+@@ -98,10 +180,12 @@ CameraSource *CameraSource::CreateFromCamera(
      pid_t clientPid,
      Size videoSize,
      int32_t frameRate,
@@ -1144,7 +1146,7 @@ index 967c316..e1c4aae 100644
      return source;
  }
  
-@@ -113,7 +197,8 @@ CameraSource::CameraSource(
+@@ -114,7 +198,8 @@ CameraSource::CameraSource(
      pid_t clientPid,
      Size videoSize,
      int32_t frameRate,
@@ -1154,7 +1156,7 @@ index 967c316..e1c4aae 100644
      : mCameraFlags(0),
        mNumInputBuffers(0),
        mVideoFrameRate(-1),
-@@ -136,7 +221,8 @@ CameraSource::CameraSource(
+@@ -137,7 +222,8 @@ CameraSource::CameraSource(
  
      mInitCheck = init(camera, proxy, cameraId,
                      clientName, clientUid, clientPid,
@@ -1164,7 +1166,7 @@ index 967c316..e1c4aae 100644
      if (mInitCheck != OK) releaseCamera();
  }
  
-@@ -437,13 +523,15 @@ status_t CameraSource::init(
+@@ -438,13 +524,15 @@ status_t CameraSource::init(
          uid_t clientUid,
          pid_t clientPid,
          Size videoSize,
@@ -1182,7 +1184,7 @@ index 967c316..e1c4aae 100644
      IPCThreadState::self()->restoreCallingIdentity(token);
      return err;
  }
-@@ -530,7 +618,8 @@ status_t CameraSource::initWithCameraAccess(
+@@ -531,7 +619,8 @@ status_t CameraSource::initWithCameraAccess(
          uid_t clientUid,
          pid_t clientPid,
          Size videoSize,
@@ -1192,7 +1194,7 @@ index 967c316..e1c4aae 100644
      ALOGV("initWithCameraAccess");
      status_t err = OK;
  
-@@ -572,12 +661,24 @@ status_t CameraSource::initWithCameraAccess(
+@@ -573,12 +662,24 @@ status_t CameraSource::initWithCameraAccess(
          }
      }
  
@@ -1223,7 +1225,7 @@ index 967c316..e1c4aae 100644
      }
  
      int64_t glitchDurationUs = (1000000LL / mVideoFrameRate);
-@@ -617,14 +718,41 @@ status_t CameraSource::startCameraRecording() {
+@@ -618,14 +719,41 @@ status_t CameraSource::startCameraRecording() {
      int64_t token = IPCThreadState::self()->clearCallingIdentity();
      status_t err;
  
@@ -1273,7 +1275,7 @@ index 967c316..e1c4aae 100644
      }
  
      // Start data flow
-@@ -632,11 +760,13 @@ status_t CameraSource::startCameraRecording() {
+@@ -633,11 +761,13 @@ status_t CameraSource::startCameraRecording() {
      if (mCameraFlags & FLAGS_HOT_CAMERA) {
          mCamera->unlock();
          mCamera.clear();
@@ -1288,7 +1290,7 @@ index 967c316..e1c4aae 100644
          mCamera->startRecording();
          if (!mCamera->recordingEnabled()) {
              err = -EINVAL;
-@@ -702,6 +832,7 @@ void CameraSource::stopCameraRecording() {
+@@ -703,6 +833,7 @@ void CameraSource::stopCameraRecording() {
          }
      } else {
          if (mCamera != 0) {
@@ -1296,7 +1298,7 @@ index 967c316..e1c4aae 100644
              mCamera->stopRecording();
          }
      }
-@@ -800,31 +931,93 @@ status_t CameraSource::reset() {
+@@ -801,31 +932,93 @@ status_t CameraSource::reset() {
  void CameraSource::releaseRecordingFrame(const sp<IMemory>& frame) {
      ALOGV("releaseRecordingFrame");
  
@@ -1412,7 +1414,7 @@ index 967c316..e1c4aae 100644
  }
  
  void CameraSource::releaseQueuedFrames() {
-@@ -985,6 +1178,146 @@ bool CameraSource::shouldSkipFrameLocked(int64_t timestampUs) {
+@@ -986,6 +1179,146 @@ bool CameraSource::shouldSkipFrameLocked(int64_t timestampUs) {
      return false;
  }
  
@@ -1559,7 +1561,7 @@ index 967c316..e1c4aae 100644
  CameraSource::BufferQueueListener::BufferQueueListener(const sp<BufferItemConsumer>& consumer,
          const sp<CameraSource>& cameraSource) {
      mConsumer = consumer;
-@@ -1076,7 +1409,41 @@ void CameraSource::processBufferQueueFrame(BufferItem& buffer) {
+@@ -1077,7 +1410,41 @@ void CameraSource::processBufferQueueFrame(BufferItem& buffer) {
  MetadataBufferType CameraSource::metaDataStoredInVideoBuffers() const {
      ALOGV("metaDataStoredInVideoBuffers");
  
@@ -1715,7 +1717,7 @@ index 50a512f..a64b9dd 100644
      ALOGV("processBufferQueueFrame");
      int64_t timestampUs = buffer.mTimestamp / 1000;
 diff --git a/media/libstagefright/include/media/stagefright/CameraSource.h b/media/libstagefright/include/media/stagefright/CameraSource.h
-index e8770ed..550c7e3 100644
+index fcd17b9..8646eec 100644
 --- a/media/libstagefright/include/media/stagefright/CameraSource.h
 +++ b/media/libstagefright/include/media/stagefright/CameraSource.h
 @@ -23,6 +23,7 @@
@@ -1882,10 +1884,18 @@ index 3c311cf..7140c60 100644
      // This will be called in VIDEO_BUFFER_MODE_BUFFER_QUEUE mode.
      virtual void processBufferQueueFrame(BufferItem& buffer);
 diff --git a/services/camera/libcameraservice/Android.bp b/services/camera/libcameraservice/Android.bp
-index 981c569..4d91dc0 100644
+index 5b76bb0..bb2094c 100644
 --- a/services/camera/libcameraservice/Android.bp
 +++ b/services/camera/libcameraservice/Android.bp
-@@ -51,6 +51,7 @@ cc_library_shared {
+@@ -107,6 +107,7 @@ cc_defaults {
+         "android.hardware.camera.provider@2.6",
+         "android.hardware.camera.provider@2.7",
+         "android.hardware.camera.provider-V3-ndk",
++        "android.hardware.camera.device@1.0",
+         "libaidlcommonsupport",
+         "libbinderthreadstateutils",
+         "libcameraservice_device_independent",
+@@ -136,6 +137,7 @@ cc_library {
          "common/FrameProcessorBase.cpp",
          "common/hidl/HidlProviderInfo.cpp",
          "common/aidl/AidlProviderInfo.cpp",
@@ -1893,23 +1903,15 @@ index 981c569..4d91dc0 100644
          "api1/Camera2Client.cpp",
          "api1/client2/Parameters.cpp",
          "api1/client2/FrameProcessor.cpp",
-@@ -67,6 +68,7 @@ cc_library_shared {
-         "api2/HeicEncoderInfoManager.cpp",
+@@ -152,6 +154,7 @@ cc_library {
          "api2/HeicCompositeStream.cpp",
+         "api2/JpegRCompositeStream.cpp",
          "device3/BufferUtils.cpp",
 +        "device1/CameraHardwareInterface.cpp",
          "device3/Camera3Device.cpp",
          "device3/Camera3OfflineSession.cpp",
          "device3/Camera3Stream.cpp",
-@@ -157,6 +159,7 @@ cc_library_shared {
-         "android.hardware.camera.provider@2.6",
-         "android.hardware.camera.provider@2.7",
-         "android.hardware.camera.provider-V1-ndk",
-+        "android.hardware.camera.device@1.0",
-         "android.hardware.camera.device@3.2",
-         "android.hardware.camera.device@3.3",
-         "android.hardware.camera.device@3.4",
-@@ -196,6 +199,7 @@ cc_library_shared {
+@@ -227,6 +230,7 @@ cc_library {
          "-Wextra",
          "-Werror",
          "-Wno-ignored-qualifiers",
@@ -1917,7 +1919,7 @@ index 981c569..4d91dc0 100644
      ],
  
  }
-@@ -245,6 +249,7 @@ cc_library_static {
+@@ -277,6 +281,7 @@ cc_library_static {
          "-Wextra",
          "-Werror",
          "-Wno-ignored-qualifiers",
@@ -1926,10 +1928,10 @@ index 981c569..4d91dc0 100644
  
  }
 diff --git a/services/camera/libcameraservice/CameraService.cpp b/services/camera/libcameraservice/CameraService.cpp
-index bfd3120..58643ed 100644
+index 2d55f39..b31474a 100644
 --- a/services/camera/libcameraservice/CameraService.cpp
 +++ b/services/camera/libcameraservice/CameraService.cpp
-@@ -71,6 +71,7 @@
+@@ -78,6 +78,7 @@
  #include <system/camera.h>
  
  #include "CameraService.h"
@@ -1937,35 +1939,35 @@ index bfd3120..58643ed 100644
  #include "api1/Camera2Client.h"
  #include "api2/CameraDeviceClient.h"
  #include "utils/CameraTraces.h"
-@@ -961,10 +962,18 @@ Status CameraService::makeClient(const sp<CameraService>& cameraService,
+@@ -1516,10 +1517,18 @@ Status CameraService::makeClient(const sp<CameraService>& cameraService,
          int deviceVersion = deviceVersionAndTransport.first;
          switch(deviceVersion) {
              case CAMERA_DEVICE_API_VERSION_1_0:
 -                ALOGE("Camera using old HAL version: %d", deviceVersion);
 -                return STATUS_ERROR_FMT(ERROR_DEPRECATED_HAL,
 -                        "Camera device \"%s\" HAL version %d no longer supported",
--                        cameraId.string(), deviceVersion);
+-                        cameraId.c_str(), deviceVersion);
 +                if (effectiveApiLevel == API_1) { // Camera1 API route
 +                    sp<ICameraClient> tmp = static_cast<ICameraClient*>(cameraCb.get());
-+                    *client = new CameraClient(cameraService, tmp, packageName, featureId,
-+                            api1CameraId, facing, sensorOrientation, clientPid, clientUid,
-+                            servicePid, overrideToPortrait);
++                    *client = new CameraClient(cameraService, tmp, packageName,
++                            featureId, api1CameraId, facing, sensorOrientation, clientPid,
++                            clientUid, servicePid, overrideToPortrait);
 +                    return Status::ok();
 +                } else { // Camera2 API route
 +                    ALOGW("Camera using old HAL version: %d", deviceVersion);
 +                    return STATUS_ERROR_FMT(ERROR_DEPRECATED_HAL,
 +                            "Camera device \"%s\" HAL version %d does not support camera2 API",
-+                            cameraId.string(), deviceVersion);
++                            cameraId.c_str(), deviceVersion);
 +                }
                  break;
              case CAMERA_DEVICE_API_VERSION_3_0:
              case CAMERA_DEVICE_API_VERSION_3_1:
 diff --git a/services/camera/libcameraservice/CameraService.h b/services/camera/libcameraservice/CameraService.h
-index 70293f4..b6fc09f 100644
+index 8822cd3..ec46d96 100644
 --- a/services/camera/libcameraservice/CameraService.h
 +++ b/services/camera/libcameraservice/CameraService.h
-@@ -73,6 +73,7 @@ class CameraService :
-     public virtual CameraProviderManager::StatusListener
+@@ -80,6 +80,7 @@ class CameraService :
+     public virtual IServiceManager::LocalRegistrationCallback
  {
      friend class BinderService<CameraService>;
 +    friend class CameraClient;
@@ -1974,10 +1976,10 @@ index 70293f4..b6fc09f 100644
      class Client;
 diff --git a/services/camera/libcameraservice/api1/CameraClient.cpp b/services/camera/libcameraservice/api1/CameraClient.cpp
 new file mode 100644
-index 0000000..da74b9a
+index 0000000..f052b31
 --- /dev/null
 +++ b/services/camera/libcameraservice/api1/CameraClient.cpp
-@@ -0,0 +1,1331 @@
+@@ -0,0 +1,1355 @@
 +/*
 + * Copyright (C) 2012 The Android Open Source Project
 + *
@@ -2023,12 +2025,12 @@ index 0000000..da74b9a
 +
 +CameraClient::CameraClient(const sp<CameraService>& cameraService,
 +        const sp<hardware::ICameraClient>& cameraClient,
-+        const String16& clientPackageName, const std::optional<String16>& clientFeatureId,
++        const std::string& clientPackageName, const std::optional<std::string>& clientFeatureId,
 +        int cameraId, int cameraFacing, int sensorOrientation,
 +        int clientPid, int clientUid,
 +        int servicePid, bool overrideToPortrait):
 +        Client(cameraService, cameraClient, clientPackageName, false, clientFeatureId,
-+                String8::format("%d", cameraId), cameraId, cameraFacing, sensorOrientation,
++                std::to_string(cameraId), cameraId, cameraFacing, sensorOrientation,
 +                clientPid, clientUid, servicePid, overrideToPortrait)
 +{
 +    int callingPid = CameraThreadState::getCallingPid();
@@ -2051,7 +2053,7 @@ index 0000000..da74b9a
 +}
 +
 +status_t CameraClient::initialize(sp<CameraProviderManager> manager,
-+        const String8& /*monitorTags*/) {
++        const std::string& /*monitorTags*/) {
 +    int callingPid = CameraThreadState::getCallingPid();
 +    status_t res;
 +
@@ -2254,7 +2256,8 @@ index 0000000..da74b9a
 +    // Turn off all messages.
 +    disableMsgType(CAMERA_MSG_ALL_MSGS);
 +    mHardware->stopPreview();
-+    CameraServiceProxyWrapper::logIdle(mCameraIdStr, 0, 0, false, {}, -1, {});
++    sCameraService->mCameraServiceProxyWrapper->logIdle(
++            mCameraIdStr, 0, 0, false, {}, -1, false, false, {});
 +    mHardware->cancelPicture();
 +    // Release the hardware resources.
 +    mHardware->release();
@@ -2270,7 +2273,7 @@ index 0000000..da74b9a
 +    CameraService::Client::disconnect();
 +
 +    int32_t closeLatencyMs = ns2ms(systemTime() - startTime);
-+    CameraServiceProxyWrapper::logClose(mCameraIdStr, closeLatencyMs);
++    sCameraService->mCameraServiceProxyWrapper->logClose(mCameraIdStr, closeLatencyMs, false);
 +
 +    LOG1("disconnect X (pid %d)", callingPid);
 +
@@ -2417,7 +2420,7 @@ index 0000000..da74b9a
 +    mHardware->setPreviewWindow(mPreviewWindow);
 +    result = mHardware->startPreview();
 +    if (result == NO_ERROR) {
-+        CameraServiceProxyWrapper::logActive(mCameraIdStr, 0.0f);
++        sCameraService->mCameraServiceProxyWrapper->logActive(mCameraIdStr, 0.0f);
 +    }
 +    return result;
 +}
@@ -2458,7 +2461,8 @@ index 0000000..da74b9a
 +
 +    disableMsgType(CAMERA_MSG_PREVIEW_FRAME);
 +    mHardware->stopPreview();
-+    CameraServiceProxyWrapper::logIdle(mCameraIdStr, 0, 0, false, {}, -1, {});
++    sCameraService->mCameraServiceProxyWrapper->logIdle(
++            mCameraIdStr, 0, 0, false, {}, -1, false, false, {});
 +    mPreviewBuffer.clear();
 +}
 +
@@ -2672,7 +2676,7 @@ index 0000000..da74b9a
 +
 +// set preview/capture parameters - key/value pairs
 +status_t CameraClient::setParameters(const String8& params) {
-+    LOG1("setParameters (pid %d) (%s)", CameraThreadState::getCallingPid(), params.string());
++    LOG1("setParameters (pid %d) (%s)", CameraThreadState::getCallingPid(), params.c_str());
 +
 +    Mutex::Autolock lock(mLock);
 +    status_t result = checkPidAndHardware();
@@ -2692,7 +2696,7 @@ index 0000000..da74b9a
 +    }
 +
 +    String8 params(mHardware->getParameters().flatten());
-+    LOG1("getParameters (pid %d) (%s)", CameraThreadState::getCallingPid(), params.string());
++    LOG1("getParameters (pid %d) (%s)", CameraThreadState::getCallingPid(), params.c_str());
 +    return params;
 +}
 +
@@ -2799,7 +2803,7 @@ index 0000000..da74b9a
 +}
 +
 +sp<CameraClient> CameraClient::getClientFromCookie(void* user) {
-+    String8 cameraId = String8::format("%d", (int)(intptr_t) user);
++    std::string cameraId = std::to_string((int)(intptr_t) user);
 +    auto clientDescriptor = sCameraService->mActiveClientManager.get(cameraId);
 +    if (clientDescriptor != nullptr) {
 +        return sp<CameraClient>{
@@ -3034,7 +3038,8 @@ index 0000000..da74b9a
 +
 +    // Shutters only happen in response to takePicture, so mark device as
 +    // idle now, until preview is restarted
-+    CameraServiceProxyWrapper::logIdle(mCameraIdStr, 0, 0, false, {}, -1, {});
++    sCameraService->mCameraServiceProxyWrapper->logIdle(
++            mCameraIdStr, 0, 0, false, {}, -1, false, false, {});
 +
 +    mLock.unlock();
 +}
@@ -3280,7 +3285,11 @@ index 0000000..da74b9a
 +}
 +
 +// API1->Device1 does not support this feature
-+status_t CameraClient::setRotateAndCropOverride(uint8_t /*rotateAndCrop*/) {
++status_t CameraClient::setRotateAndCropOverride(uint8_t /*rotateAndCrop*/, bool /*fromHal*/) {
++    return OK;
++}
++
++status_t CameraClient::setAutoframingOverride(uint8_t /*autoframingValue*/) {
 +    return OK;
 +}
 +
@@ -3296,10 +3305,22 @@ index 0000000..da74b9a
 +    return OK;
 +}
 +
++void CameraClient::setStreamUseCaseOverrides(
++        const std::vector<int64_t>& /*useCaseOverrides*/) {
++}
++
 +void CameraClient::clearStreamUseCaseOverrides() {
 +}
 +
-+status_t CameraClient::injectCamera(const String8& /*injectedCamId*/,
++bool CameraClient::supportsZoomOverride() {
++    return false;
++}
++
++status_t CameraClient::setZoomOverride(int32_t /*zoomOverride*/) {
++    return OK;
++}
++
++status_t CameraClient::injectCamera(const std::string& /*injectedCamId*/,
 +        sp<CameraProviderManager> /*manager*/) {
 +    return INVALID_OPERATION;
 +}
@@ -3308,13 +3329,18 @@ index 0000000..da74b9a
 +    return INVALID_OPERATION;
 +}
 +
++status_t CameraClient::injectSessionParams(
++        const hardware::camera2::impl::CameraMetadataNative& /*sessionParams*/) {
++    return INVALID_OPERATION;
++}
++
 +}; // namespace android
 diff --git a/services/camera/libcameraservice/api1/CameraClient.h b/services/camera/libcameraservice/api1/CameraClient.h
 new file mode 100644
-index 0000000..eaa20c6
+index 0000000..4606b0d
 --- /dev/null
 +++ b/services/camera/libcameraservice/api1/CameraClient.h
-@@ -0,0 +1,208 @@
+@@ -0,0 +1,216 @@
 +/*
 + * Copyright (C) 2012 The Android Open Source Project
 + *
@@ -3380,20 +3406,28 @@ index 0000000..eaa20c6
 +    virtual status_t        setAudioRestriction(int mode);
 +    virtual int32_t         getGlobalAudioRestriction();
 +
-+    virtual status_t        setRotateAndCropOverride(uint8_t override);
++    virtual status_t        setRotateAndCropOverride(uint8_t rotateAndCrop,
++                                                     bool fromHal = false);
++    virtual status_t        setAutoframingOverride(uint8_t autoframingValue);
 +    virtual bool            supportsCameraMute();
 +    virtual status_t        setCameraMute(bool enabled);
 +    virtual status_t        setCameraServiceWatchdog(bool enabled);
++    virtual void            setStreamUseCaseOverrides(
++                                    const std::vector<int64_t>& useCaseOverrides);
 +    virtual void            clearStreamUseCaseOverrides();
-+    virtual status_t        injectCamera(const String8& injectedCamId,
++    virtual bool            supportsZoomOverride();
++    virtual status_t        setZoomOverride(int32_t zoomOverride);
++    virtual status_t        injectCamera(const std::string& injectedCamId,
 +                                         sp<CameraProviderManager> manager);
 +    virtual status_t        stopInjection();
++    virtual status_t        injectSessionParams(
++                                    const hardware::camera2::impl::CameraMetadataNative& sessionParams);
 +
 +    // Interface used by CameraService
 +    CameraClient(const sp<CameraService>& cameraService,
 +            const sp<hardware::ICameraClient>& cameraClient,
-+            const String16& clientPackageName,
-+            const std::optional<String16>& clientFeatureId,
++            const std::string& clientPackageName,
++            const std::optional<std::string>& clientFeatureId,
 +            int cameraId,
 +            int cameraFacing,
 +            int sensorOrientation,
@@ -3404,7 +3438,7 @@ index 0000000..eaa20c6
 +    ~CameraClient();
 +
 +    virtual status_t initialize(sp<CameraProviderManager> manager,
-+            const String8& monitorTags) override;
++            const std::string& monitorTags) override;
 +
 +    virtual status_t dump(int fd, const Vector<String16>& args);
 +
@@ -3524,11 +3558,11 @@ index 0000000..eaa20c6
 +
 +#endif
 diff --git a/services/camera/libcameraservice/common/CameraProviderManager.cpp b/services/camera/libcameraservice/common/CameraProviderManager.cpp
-index 43f92a9..e4c2ec1 100644
+index 15e2755..3203238 100644
 --- a/services/camera/libcameraservice/common/CameraProviderManager.cpp
 +++ b/services/camera/libcameraservice/common/CameraProviderManager.cpp
-@@ -737,6 +737,51 @@ status_t CameraProviderManager::openHidlSession(const std::string &id,
-     return HidlProviderInfo::mapToStatusT(status);
+@@ -837,6 +837,51 @@ status_t CameraProviderManager::openAidlInjectionSession(const std::string &id,
+     return OK;
  }
  
 +status_t CameraProviderManager::openSession(const std::string &id,
@@ -3576,10 +3610,10 @@ index 43f92a9..e4c2ec1 100644
 +    return HidlProviderInfo::mapToStatusT(status);
 +}
 +
- void CameraProviderManager::saveRef(DeviceMode usageType, const std::string &cameraId,
-         std::shared_ptr<HalCameraProvider> provider) {
-     if (!kEnableLazyHal) {
-@@ -885,7 +930,7 @@ CameraProviderManager::ProviderInfo::DeviceInfo* CameraProviderManager::findDevi
+ status_t CameraProviderManager::openHidlSession(const std::string &id,
+         const sp<device::V3_2::ICameraDeviceCallback>& callback,
+         /*out*/
+@@ -1032,7 +1077,7 @@ CameraProviderManager::ProviderInfo::DeviceInfo* CameraProviderManager::findDevi
          IPCTransport transport = provider->getIPCTransport();
          // AIDL min version starts at major: 1 minor: 1
          hidl_version minVersion =
@@ -3588,7 +3622,7 @@ index 43f92a9..e4c2ec1 100644
          hidl_version maxVersion =
                  (transport == IPCTransport::HIDL) ? hidl_version{3, 7} : hidl_version{1000, 0};
  
-@@ -1897,6 +1942,7 @@ status_t CameraProviderManager::ProviderInfo::addDevice(
+@@ -2357,6 +2402,7 @@ status_t CameraProviderManager::ProviderInfo::addDevice(
      switch (transport) {
          case IPCTransport::HIDL:
              switch (major) {
@@ -3596,8 +3630,8 @@ index 43f92a9..e4c2ec1 100644
                  case 3:
                      break;
                  default:
-@@ -2807,4 +2853,8 @@ void CameraProviderManager::filterLogicalCameraIdsLocked(
-     }
+@@ -3283,4 +3329,8 @@ bool CameraProviderManager::isVirtualCameraHalEnabled() {
+            vd_flags::virtual_camera_service_build_flag();
  }
  
 +status_t CameraProviderManager::mapToStatusT(const hardware::camera::common::V1_0::Status& s) {
@@ -3606,7 +3640,7 @@ index 43f92a9..e4c2ec1 100644
 +
  } // namespace android
 diff --git a/services/camera/libcameraservice/common/CameraProviderManager.h b/services/camera/libcameraservice/common/CameraProviderManager.h
-index e8d9a37..217a785 100644
+index 5ff3fcd..b7c3056 100644
 --- a/services/camera/libcameraservice/common/CameraProviderManager.h
 +++ b/services/camera/libcameraservice/common/CameraProviderManager.h
 @@ -39,6 +39,7 @@
@@ -3617,7 +3651,7 @@ index e8d9a37..217a785 100644
  #include <android/hardware/camera/device/3.7/types.h>
  #include <android/hidl/manager/1.0/IServiceNotification.h>
  #include <binder/IServiceManager.h>
-@@ -362,6 +363,11 @@ public:
+@@ -414,6 +415,11 @@ public:
              /*out*/
              sp<hardware::camera::device::V3_2::ICameraDeviceSession> *session);
  
@@ -3630,10 +3664,10 @@ index e8d9a37..217a785 100644
       * Notify that the camera or torch is no longer being used by a camera client
       */
 diff --git a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
-index 630090b..e78d555 100644
+index 065f0c5..db2db9a 100644
 --- a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
 +++ b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.cpp
-@@ -319,6 +319,33 @@ status_t HidlProviderInfo::notifyDeviceStateChange(int64_t newDeviceState) {
+@@ -321,6 +321,33 @@ status_t HidlProviderInfo::notifyDeviceStateChange(int64_t newDeviceState) {
      return OK;
  }
  
@@ -3667,7 +3701,7 @@ index 630090b..e78d555 100644
  sp<device::V3_2::ICameraDevice>
  HidlProviderInfo::startDeviceInterface(const std::string &name) {
      Status status;
-@@ -457,6 +484,48 @@ std::unique_ptr<CameraProviderManager::ProviderInfo::DeviceInfo>
+@@ -458,6 +485,48 @@ std::unique_ptr<CameraProviderManager::ProviderInfo::DeviceInfo>
          const std::string &name, const metadata_vendor_id_t tagId,
          const std::string &id, uint16_t minorVersion) {
      Status status;
@@ -3716,7 +3750,7 @@ index 630090b..e78d555 100644
  
      auto cameraInterface = startDeviceInterface(name);
      if (cameraInterface == nullptr) return nullptr;
-@@ -552,6 +621,153 @@ status_t HidlProviderInfo::getConcurrentCameraIdsInternalLocked(
+@@ -553,6 +622,153 @@ status_t HidlProviderInfo::getConcurrentCameraIdsInternalLocked(
      return OK;
  }
  
@@ -3871,7 +3905,7 @@ index 630090b..e78d555 100644
          const std::string& name,
          const metadata_vendor_id_t tagId,
 diff --git a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.h b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.h
-index e0f1646..8e6c515 100644
+index 869bba0..a1f8d18 100644
 --- a/services/camera/libcameraservice/common/hidl/HidlProviderInfo.h
 +++ b/services/camera/libcameraservice/common/hidl/HidlProviderInfo.h
 @@ -65,6 +65,8 @@ struct HidlProviderInfo : public CameraProviderManager::ProviderInfo,
@@ -3921,7 +3955,7 @@ index e0f1646..8e6c515 100644
          const hardware::hidl_version mVersion = hardware::hidl_version{3, 2};
 diff --git a/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp b/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp
 new file mode 100644
-index 0000000..c96b752
+index 0000000..693edbb
 --- /dev/null
 +++ b/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp
 @@ -0,0 +1,845 @@
@@ -3955,7 +3989,7 @@ index 0000000..c96b752
 +
 +CameraHardwareInterface::~CameraHardwareInterface()
 +{
-+    ALOGI("Destroying camera %s", mName.string());
++    ALOGI("Destroying camera %s", mName.c_str());
 +    if (mHidlDevice != nullptr) {
 +        mHidlDevice->close();
 +        mHidlDevice.clear();
@@ -3964,9 +3998,9 @@ index 0000000..c96b752
 +}
 +
 +status_t CameraHardwareInterface::initialize(sp<CameraProviderManager> manager) {
-+    ALOGI("Opening camera %s", mName.string());
++    ALOGI("Opening camera %s", mName.c_str());
 +
-+    status_t ret = manager->openSession(mName.string(), this, &mHidlDevice);
++    status_t ret = manager->openSession(mName.c_str(), this, &mHidlDevice);
 +    if (ret != OK) {
 +        ALOGE("%s: openSession failed! %s (%d)", __FUNCTION__, strerror(-ret), ret);
 +    }
@@ -4399,7 +4433,7 @@ index 0000000..c96b752
 +
 +status_t CameraHardwareInterface::setPreviewWindow(const sp<ANativeWindow>& buf)
 +{
-+    ALOGV("%s(%s) buf %p", __FUNCTION__, mName.string(), buf.get());
++    ALOGV("%s(%s) buf %p", __FUNCTION__, mName.c_str(), buf.get());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        mPreviewWindow = buf;
 +        if (buf != nullptr) {
@@ -4428,12 +4462,12 @@ index 0000000..c96b752
 +    mDataCbTimestampBatch = data_cb_timestamp_batch;
 +    mCbUser = user;
 +
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +}
 +
 +void CameraHardwareInterface::enableMsgType(int32_t msgType)
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        mHidlDevice->enableMsgType(msgType);
 +    }
@@ -4441,7 +4475,7 @@ index 0000000..c96b752
 +
 +void CameraHardwareInterface::disableMsgType(int32_t msgType)
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        mHidlDevice->disableMsgType(msgType);
 +    }
@@ -4449,7 +4483,7 @@ index 0000000..c96b752
 +
 +int CameraHardwareInterface::msgTypeEnabled(int32_t msgType)
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return mHidlDevice->msgTypeEnabled(msgType);
 +    }
@@ -4458,7 +4492,7 @@ index 0000000..c96b752
 +
 +status_t CameraHardwareInterface::startPreview()
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return CameraProviderManager::mapToStatusT(
 +                mHidlDevice->startPreview());
@@ -4468,7 +4502,7 @@ index 0000000..c96b752
 +
 +void CameraHardwareInterface::stopPreview()
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        mHidlDevice->stopPreview();
 +    }
@@ -4476,7 +4510,7 @@ index 0000000..c96b752
 +
 +int CameraHardwareInterface::previewEnabled()
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return mHidlDevice->previewEnabled();
 +    }
@@ -4485,7 +4519,7 @@ index 0000000..c96b752
 +
 +status_t CameraHardwareInterface::storeMetaDataInBuffers(int enable)
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return CameraProviderManager::mapToStatusT(
 +                mHidlDevice->storeMetaDataInBuffers(enable));
@@ -4495,7 +4529,7 @@ index 0000000..c96b752
 +
 +status_t CameraHardwareInterface::startRecording()
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return CameraProviderManager::mapToStatusT(
 +                mHidlDevice->startRecording());
@@ -4508,7 +4542,7 @@ index 0000000..c96b752
 + */
 +void CameraHardwareInterface::stopRecording()
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        mHidlDevice->stopRecording();
 +    }
@@ -4519,7 +4553,7 @@ index 0000000..c96b752
 + */
 +int CameraHardwareInterface::recordingEnabled()
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return mHidlDevice->recordingEnabled();
 +    }
@@ -4528,7 +4562,7 @@ index 0000000..c96b752
 +
 +void CameraHardwareInterface::releaseRecordingFrame(const sp<IMemory>& mem)
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    ssize_t offset;
 +    size_t size;
 +    sp<IMemoryHeap> heap = mem->getMemory(&offset, &size);
@@ -4559,7 +4593,7 @@ index 0000000..c96b752
 +
 +void CameraHardwareInterface::releaseRecordingFrameBatch(const std::vector<sp<IMemory>>& frames)
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    size_t n = frames.size();
 +    std::vector<VideoFrameMessage> msgs;
 +    msgs.reserve(n);
@@ -4598,7 +4632,7 @@ index 0000000..c96b752
 +
 +status_t CameraHardwareInterface::autoFocus()
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return CameraProviderManager::mapToStatusT(
 +                mHidlDevice->autoFocus());
@@ -4608,7 +4642,7 @@ index 0000000..c96b752
 +
 +status_t CameraHardwareInterface::cancelAutoFocus()
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return CameraProviderManager::mapToStatusT(
 +                mHidlDevice->cancelAutoFocus());
@@ -4618,7 +4652,7 @@ index 0000000..c96b752
 +
 +status_t CameraHardwareInterface::takePicture()
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return CameraProviderManager::mapToStatusT(
 +                mHidlDevice->takePicture());
@@ -4628,7 +4662,7 @@ index 0000000..c96b752
 +
 +status_t CameraHardwareInterface::cancelPicture()
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return CameraProviderManager::mapToStatusT(
 +                mHidlDevice->cancelPicture());
@@ -4638,17 +4672,17 @@ index 0000000..c96b752
 +
 +status_t CameraHardwareInterface::setParameters(const CameraParameters &params)
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return CameraProviderManager::mapToStatusT(
-+                mHidlDevice->setParameters(params.flatten().string()));
++                mHidlDevice->setParameters(params.flatten().c_str()));
 +    }
 +    return INVALID_OPERATION;
 +}
 +
 +CameraParameters CameraHardwareInterface::getParameters() const
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    CameraParameters parms;
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        hardware::hidl_string outParam;
@@ -4664,7 +4698,7 @@ index 0000000..c96b752
 +
 +status_t CameraHardwareInterface::sendCommand(int32_t cmd, int32_t arg1, int32_t arg2)
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        return CameraProviderManager::mapToStatusT(
 +                mHidlDevice->sendCommand((CommandType) cmd, arg1, arg2));
@@ -4677,7 +4711,7 @@ index 0000000..c96b752
 + * *not* done in the destructor.
 + */
 +void CameraHardwareInterface::release() {
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        mHidlDevice->close();
 +        mHidlDevice.clear();
@@ -4689,7 +4723,7 @@ index 0000000..c96b752
 + */
 +status_t CameraHardwareInterface::dump(int fd, const Vector<String16>& /*args*/) const
 +{
-+    ALOGV("%s(%s)", __FUNCTION__, mName.string());
++    ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
 +    if (CC_LIKELY(mHidlDevice != nullptr)) {
 +        native_handle_t* handle = native_handle_create(1,0);
 +        handle->data[0] = fd;

@@ -26,7 +26,7 @@ include $(BUILD_SHARED_LIBRARY)
 
 include $(CLEAR_VARS)
 LOCAL_SRC_FILES := libshim_gui.cpp
-LOCAL_SHARED_LIBRARIES := libgui libutils libbinder
+LOCAL_SHARED_LIBRARIES := libgui libui libutils libbinder
 LOCAL_MODULE := libshim_gui
 LOCAL_MODULE_TAGS := optional
 LOCAL_MULTILIB := both
@@ -43,6 +43,7 @@ include $(BUILD_SHARED_LIBRARY)
 
 include $(CLEAR_VARS)
 LOCAL_SRC_FILES := libshim_camera.cpp
+LOCAL_SHARED_LIBRARIES := libinput libutils
 LOCAL_MODULE := libshim_camera
 LOCAL_MODULE_TAGS := optional
 LOCAL_MULTILIB := both

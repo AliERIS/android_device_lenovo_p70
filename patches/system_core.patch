@@ -1,11 +1,139 @@
+diff --git a/debuggerd/tombstoned/tombstoned.cpp b/debuggerd/tombstoned/tombstoned.cpp
+index e2a67a2..053fe8d 100644
+--- a/debuggerd/tombstoned/tombstoned.cpp
++++ b/debuggerd/tombstoned/tombstoned.cpp
+@@ -22,6 +22,7 @@
+ #include <unistd.h>
+ 
+ #include <array>
++#include <atomic>
+ #include <deque>
+ #include <string>
+ #include <unordered_map>
+@@ -61,6 +62,36 @@ enum CrashStatus {
+ 
+ struct CrashArtifact {
+   unique_fd fd;
++  std::string temp_path;
++  int dir_fd = -1;
++
++  CrashArtifact() = default;
++  CrashArtifact(CrashArtifact&& other) noexcept
++      : fd(std::move(other.fd)),
++        temp_path(std::move(other.temp_path)),
++        dir_fd(other.dir_fd) {
++    other.temp_path.clear();
++    other.dir_fd = -1;
++  }
++  CrashArtifact& operator=(CrashArtifact&& other) noexcept {
++    if (this != &other) {
++      cleanup_temp();
++      fd = std::move(other.fd);
++      temp_path = std::move(other.temp_path);
++      dir_fd = other.dir_fd;
++      other.temp_path.clear();
++      other.dir_fd = -1;
++    }
++    return *this;
++  }
++  ~CrashArtifact() { cleanup_temp(); }
++
++  void cleanup_temp() {
++    if (dir_fd != -1 && !temp_path.empty()) {
++      unlinkat(dir_fd, temp_path.c_str(), 0);
++      temp_path.clear();
++    }
++  }
+ 
+   static CrashArtifact devnull() {
+     CrashArtifact result;
+@@ -141,15 +172,27 @@ class CrashQueue {
+   CrashArtifact create_temporary_file() const {
+     CrashArtifact result;
+ 
+-    std::optional<std::string> path;
+     result.fd.reset(openat(dir_fd_, ".", O_WRONLY | O_APPEND | O_TMPFILE | O_CLOEXEC, 0660));
++    if (result.fd == -1 && (errno == EISDIR || errno == EOPNOTSUPP || errno == EINVAL)) {
++      // Fallback for kernels < 3.11 (e.g. Linux 3.10) lacking O_TMPFILE support.
++      static std::atomic<uint64_t> temp_counter{0};
++      result.dir_fd = dir_fd_;
++      result.temp_path = StringPrintf(".tmp_%d_%llu", getpid(),
++                                      static_cast<unsigned long long>(temp_counter.fetch_add(1)));
++      result.fd.reset(openat(dir_fd_, result.temp_path.c_str(),
++                             O_WRONLY | O_APPEND | O_CREAT | O_EXCL | O_CLOEXEC, 0660));
++    }
+     if (result.fd == -1) {
+       PLOG(FATAL) << "failed to create temporary tombstone in " << dir_path_;
+     }
+ 
+     // We need to fchmodat after creating to avoid getting the umask applied.
+-    std::string fd_path = StringPrintf("/proc/self/fd/%d", result.fd.get());
+-    if (fchmodat(dir_fd_, fd_path.c_str(), 0664, 0) != 0) {
++    if (result.temp_path.empty()) {
++      std::string fd_path = StringPrintf("/proc/self/fd/%d", result.fd.get());
++      if (fchmodat(dir_fd_, fd_path.c_str(), 0664, 0) != 0) {
++        PLOG(ERROR) << "Failed to make tombstone world-readable";
++      }
++    } else if (fchmod(result.fd.get(), 0664) != 0) {
+       PLOG(ERROR) << "Failed to make tombstone world-readable";
+     }
+ 
+@@ -402,7 +445,19 @@ static void crash_request_cb(evutil_socket_t sockfd, short ev, void* arg) {
+   }
+ }
+ 
+-static bool rename_tombstone_fd(borrowed_fd fd, borrowed_fd dirfd, const std::string& path) {
++static bool rename_tombstone_fd(CrashArtifact& artifact, borrowed_fd dirfd,
++                                const std::string& path) {
++  if (!artifact.temp_path.empty()) {
++    int rc = renameat(dirfd.get(), artifact.temp_path.c_str(), dirfd.get(), path.c_str());
++    if (rc != 0) {
++      PLOG(ERROR) << "failed to rename tombstone to " << path;
++      artifact.cleanup_temp();
++      return false;
++    }
++    artifact.temp_path.clear();
++    return true;
++  }
++
+   // Always try to unlink the tombstone file.
+   // linkat doesn't let us replace a file, so we need to unlink before linking
+   // our results onto disk, and if we fail for some reason, we should delete
+@@ -414,7 +469,7 @@ static bool rename_tombstone_fd(borrowed_fd fd, borrowed_fd dirfd, const std::st
+   }
+ 
+   // This fd is created inside of dirfd in CrashQueue::create_temporary_file.
+-  std::string fd_path = StringPrintf("/proc/self/fd/%d", fd.get());
++  std::string fd_path = StringPrintf("/proc/self/fd/%d", artifact.fd.get());
+   rc = linkat(AT_FDCWD, fd_path.c_str(), dirfd.get(), path.c_str(), AT_SYMLINK_FOLLOW);
+   if (rc != 0) {
+     PLOG(ERROR) << "failed to link tombstone at " << path;
+@@ -450,7 +505,7 @@ static void crash_completed(borrowed_fd sockfd, std::unique_ptr<Crash> crash) {
+ 
+   CrashArtifactPaths paths = queue->get_next_artifact_paths();
+ 
+-  if (rename_tombstone_fd(crash->output.text.fd, queue->dir_fd(), paths.text)) {
++  if (rename_tombstone_fd(crash->output.text, queue->dir_fd(), paths.text)) {
+     if (crash->crash_type == kDebuggerdJavaBacktrace) {
+       LOG(ERROR) << "Traces for pid " << crash->crash_pid << " written to: " << paths.text;
+     } else {
+@@ -465,7 +520,7 @@ static void crash_completed(borrowed_fd sockfd, std::unique_ptr<Crash> crash) {
+     if (!paths.proto) {
+       LOG(ERROR) << "missing path for proto tombstone";
+     } else {
+-      rename_tombstone_fd(crash->output.proto->fd, queue->dir_fd(), *paths.proto);
++      rename_tombstone_fd(*crash->output.proto, queue->dir_fd(), *paths.proto);
+     }
+   }
+ }
 diff --git a/fs_mgr/fs_mgr.cpp b/fs_mgr/fs_mgr.cpp
-index f1ec0bb..5b62769 100644
+index 92a9bbe..64c81a1 100644
 --- a/fs_mgr/fs_mgr.cpp
 +++ b/fs_mgr/fs_mgr.cpp
-@@ -2344,3 +2344,61 @@ bool fs_mgr_load_verity_state(int* mode) {
+@@ -2426,3 +2426,61 @@ OverlayfsCheckResult CheckOverlayfs() {
  
-     return true;
- }
+ }  // namespace fs_mgr
+ }  // namespace android
 +
 +struct legacy_fstab_rec {
 +    char* blk_device;
@@ -65,10 +193,10 @@ index f1ec0bb..5b62769 100644
 +    free(fstab);
 +}
 diff --git a/gatekeeperd/Android.bp b/gatekeeperd/Android.bp
-index 0aedc58..060e019 100644
+index 534fc1a..13f48f7 100644
 --- a/gatekeeperd/Android.bp
 +++ b/gatekeeperd/Android.bp
-@@ -25,6 +25,7 @@ cc_binary {
+@@ -25,6 +25,7 @@ cc_defaults {
          "-Wextra",
          "-Werror",
          "-Wunused",
@@ -77,23 +205,29 @@ index 0aedc58..060e019 100644
      srcs: [
          "gatekeeperd.cpp",
 diff --git a/gatekeeperd/gatekeeperd.cpp b/gatekeeperd/gatekeeperd.cpp
-index 8792c83..42a4fb4 100644
+index bdfb7f6..ae8bd05 100644
 --- a/gatekeeperd/gatekeeperd.cpp
 +++ b/gatekeeperd/gatekeeperd.cpp
-@@ -66,7 +66,11 @@ class GateKeeperProxy : public BnGateKeeperService {
-   public:
-     GateKeeperProxy() {
-         clear_state_if_needed_done = false;
-+#ifdef USE_SOFT_GATEKEEPER
-+        hw_device = nullptr;
-+#else
-         hw_device = IGatekeeper::getService();
-+#endif
-         is_running_gsi = android::base::GetBoolProperty(android::gsi::kGsiBootedProp, false);
+@@ -63,6 +63,9 @@ constexpr const char gatekeeperServiceName[] = "android.hardware.gatekeeper.IGat
  
-         if (!hw_device) {
+ GateKeeperProxy::GateKeeperProxy() {
+     clear_state_if_needed_done = false;
++#ifdef USE_SOFT_GATEKEEPER
++    hw_device = nullptr;
++#else
+     if (AServiceManager_isDeclared(gatekeeperServiceName)) {
+         ::ndk::SpAIBinder ks2Binder(AServiceManager_waitForService(gatekeeperServiceName));
+         aidl_hw_device = AidlIGatekeeper::fromBinder(ks2Binder);
+@@ -70,6 +73,7 @@ GateKeeperProxy::GateKeeperProxy() {
+     if (!aidl_hw_device) {
+         hw_device = IGatekeeper::getService();
+     }
++#endif
+     is_running_gsi = android::base::GetBoolProperty(android::gsi::kGsiBootedProp, false);
+ 
+     if (!aidl_hw_device && !hw_device) {
 diff --git a/healthd/healthd_mode_charger.cpp b/healthd/healthd_mode_charger.cpp
-index 282ffa2..db5e0a0 100644
+index 26af13b..50567d0 100644
 --- a/healthd/healthd_mode_charger.cpp
 +++ b/healthd/healthd_mode_charger.cpp
 @@ -97,6 +97,8 @@ char* locale;
@@ -105,15 +239,7 @@ index 282ffa2..db5e0a0 100644
  namespace android {
  
  #if defined(__ANDROID_VNDK__)
-@@ -340,6 +342,7 @@ void Charger::UpdateScreenState(int64_t now) {
- #if !defined(__ANDROID_VNDK__)
-         if (android::sysprop::ChargerProperties::disable_init_blank().value_or(false)) {
-             healthd_draw_->blank_screen(true, static_cast<int>(drm_));
-+            base::WriteStringToFile("0", BRIGHTNESS_PATH);
-             screen_blanked_ = true;
-         }
- #endif
-@@ -350,6 +353,7 @@ void Charger::UpdateScreenState(int64_t now) {
+@@ -327,6 +329,7 @@ void Charger::UpdateScreenState(int64_t now) {
          reset_animation(&batt_anim_);
          next_screen_transition_ = -1;
          healthd_draw_->blank_screen(true, static_cast<int>(drm_));
@@ -121,7 +247,7 @@ index 282ffa2..db5e0a0 100644
          if (healthd_draw_->has_multiple_connectors()) {
              BlankSecScreen();
          }
-@@ -374,6 +378,7 @@ void Charger::UpdateScreenState(int64_t now) {
+@@ -351,6 +354,7 @@ void Charger::UpdateScreenState(int64_t now) {
  
      if (screen_blanked_) {
          healthd_draw_->blank_screen(false, static_cast<int>(drm_));
@@ -129,7 +255,7 @@ index 282ffa2..db5e0a0 100644
          screen_blanked_ = false;
      }
  
-@@ -518,6 +523,7 @@ void Charger::ProcessKey(int code, int64_t now) {
+@@ -495,6 +499,7 @@ void Charger::ProcessKey(int code, int64_t now) {
                     accordingly. */
                  if (property_get_bool("ro.enable_boot_charger_mode", false)) {
                      LOGW("[%" PRId64 "] booting from charger mode\n", now);
@@ -137,11 +263,19 @@ index 282ffa2..db5e0a0 100644
                      property_set("sys.boot_from_charger_mode", "1");
                  } else {
                      if (batt_anim_.cur_level >= boot_min_cap_) {
+@@ -761,6 +766,7 @@ void Charger::InitHealthdDraw() {
+ #if !defined(__ANDROID_VNDK__)
+         if (android::sysprop::ChargerProperties::disable_init_blank().value_or(false)) {
+             healthd_draw_->blank_screen(true, static_cast<int>(drm_));
++            base::WriteStringToFile("0", BRIGHTNESS_PATH);
+             screen_blanked_ = true;
+         }
+ #endif
 diff --git a/init/init.cpp b/init/init.cpp
-index 29f643e..9d335c3 100644
+index aeccd66..780563b 100644
 --- a/init/init.cpp
 +++ b/init/init.cpp
-@@ -959,7 +959,8 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1078,7 +1078,8 @@ int SecondStageMain(int argc, char** argv) {
      // Queue an action that waits for coldboot done so we know ueventd has set up all of /dev...
      am.QueueBuiltinAction(wait_for_coldboot_done_action, "wait_for_coldboot_done");
      // ... so that we can start queuing up actions that require stuff from /dev.
@@ -152,7 +286,7 @@ index 29f643e..9d335c3 100644
      am.QueueBuiltinAction(
              [&epoll, &keychords](const BuiltinArguments& args) -> Result<void> {
 diff --git a/libcutils/Android.bp b/libcutils/Android.bp
-index c8bfb01..658aeec 100644
+index 8ae7d9e..e7104de 100644
 --- a/libcutils/Android.bp
 +++ b/libcutils/Android.bp
 @@ -161,6 +161,8 @@ cc_library {
@@ -162,22 +296,21 @@ index c8bfb01..658aeec 100644
 +        "strdup16to8.cpp",
 +        "strdup8to16.cpp",
          "strlcpy.c",
-         "threads.cpp",
      ],
-@@ -204,11 +206,13 @@ cc_library {
-         },
  
-         android_arm: {
-+            srcs: ["arch-arm/memset32.S"],
-             sanitize: {
-                 misc_undefined: ["integer"],
-             },
+@@ -212,6 +214,12 @@ cc_library {
+                 "uevent.cpp",
+             ],
          },
-         android_arm64: {
++        android_arm: {
++            srcs: ["arch-arm/memset32.S"],
++        },
++        android_arm64: {
 +            srcs: ["arch-arm64/android_memset.S"],
-             sanitize: {
-                 misc_undefined: ["integer"],
-             },
++        },
+ 
+         // qtaguid.cpp loads libnetd_client.so with dlopen().  Since
+         // the interface of libnetd_client.so may vary between AOSP
 diff --git a/libcutils/arch-arm/memset32.S b/libcutils/arch-arm/memset32.S
 new file mode 100644
 index 0000000..1e89636
@@ -502,18 +635,18 @@ index 0000000..9a83a68
 +	ret
 +END(android_memset32)
 diff --git a/libcutils/fs_config.cpp b/libcutils/fs_config.cpp
-index a6835fc..f686b46 100644
+index 919be2f..9ab7f43 100644
 --- a/libcutils/fs_config.cpp
 +++ b/libcutils/fs_config.cpp
-@@ -86,7 +86,7 @@ static const struct fs_path_config android_dirs[] = {
+@@ -83,7 +83,7 @@ static const struct fs_path_config android_dirs[] = {
      { 00751, AID_ROOT,         AID_SHELL,        0, "system/bin" },
      { 00755, AID_ROOT,         AID_ROOT,         0, "system/etc/ppp" },
      { 00755, AID_ROOT,         AID_SHELL,        0, "system/vendor" },
 -    { 00750, AID_ROOT,         AID_SHELL,        0, "system/xbin" },
 +    { 00751, AID_ROOT,         AID_SHELL,        0, "system/xbin" },
      { 00751, AID_ROOT,         AID_SHELL,        0, "system/apex/*/bin" },
+     { 00750, AID_ROOT,         AID_SYSTEM,       0, "system_ext/apex/com.android.tethering/bin/for-system" },
      { 00751, AID_ROOT,         AID_SHELL,        0, "system_ext/bin" },
-     { 00751, AID_ROOT,         AID_SHELL,        0, "system_ext/apex/*/bin" },
 diff --git a/libcutils/strdup16to8.cpp b/libcutils/strdup16to8.cpp
 new file mode 100644
 index 0000000..eb9d5ac
@@ -923,7 +1056,7 @@ index 0000000..1ce53e7
 +    return utf16Str;
 +}
 diff --git a/libnetutils/ifc_utils.c b/libnetutils/ifc_utils.c
-index 5999e39..3ddadf8 100644
+index 7cca105..a10d6fb 100644
 --- a/libnetutils/ifc_utils.c
 +++ b/libnetutils/ifc_utils.c
 @@ -24,6 +24,7 @@
@@ -934,7 +1067,7 @@ index 5999e39..3ddadf8 100644
  #include <net/if.h>
  #include <netdb.h>
  #include <netinet/in.h>
-@@ -727,3 +728,123 @@ ifc_configure(const char *ifname,
+@@ -732,3 +733,123 @@ ifc_configure(const char *ifname,
  
      return 0;
  }
@@ -1074,32 +1207,30 @@ index ee896ac..49b6fd5 100644
  
  #endif /* _NETUTILS_IFC_H_ */
 diff --git a/libprocessgroup/cgroup_map.cpp b/libprocessgroup/cgroup_map.cpp
-index 8c00326..4c6f535 100644
+index c8ae216..c34d6fe 100644
 --- a/libprocessgroup/cgroup_map.cpp
 +++ b/libprocessgroup/cgroup_map.cpp
-@@ -229,8 +229,9 @@ int CgroupMap::ActivateControllers(const std::string& path) const {
-         auto controller_count = ACgroupFile_getControllerCount();
+@@ -230,7 +230,8 @@ int CgroupMap::ActivateControllers(const std::string& path) const {
          for (uint32_t i = 0; i < controller_count; ++i) {
              const ACgroupController* controller = ACgroupFile_getController(i);
--            if (ACgroupController_getFlags(controller) &
--                CGROUPRC_CONTROLLER_FLAG_NEEDS_ACTIVATION) {
-+            if ((ACgroupController_getFlags(controller) &
-+                 (CGROUPRC_CONTROLLER_FLAG_NEEDS_ACTIVATION | CGROUPRC_CONTROLLER_FLAG_MOUNTED)) ==
+             const uint32_t flags = ACgroupController_getFlags(controller);
+-            if (flags & CGROUPRC_CONTROLLER_FLAG_NEEDS_ACTIVATION) {
++            if ((flags & (CGROUPRC_CONTROLLER_FLAG_NEEDS_ACTIVATION | CGROUPRC_CONTROLLER_FLAG_MOUNTED)) ==
 +                (CGROUPRC_CONTROLLER_FLAG_NEEDS_ACTIVATION | CGROUPRC_CONTROLLER_FLAG_MOUNTED)) {
                  std::string str("+");
                  str.append(ACgroupController_getName(controller));
                  if (!WriteStringToFile(str, path + "/cgroup.subtree_control")) {
 diff --git a/libprocessgroup/processgroup.cpp b/libprocessgroup/processgroup.cpp
-index 267e62c..ebb4ef8 100644
+index 94d9502..830dbf6 100644
 --- a/libprocessgroup/processgroup.cpp
 +++ b/libprocessgroup/processgroup.cpp
-@@ -69,6 +69,23 @@ bool CgroupGetControllerPath(const std::string& cgroup_name, std::string* path)
+@@ -78,6 +78,23 @@ bool CgroupGetControllerPath(const std::string& cgroup_name, std::string* path)
      return true;
  }
  
 +static bool GetProcessGroupControllerPath(std::string* path, bool* is_v2 = nullptr) {
 +    auto& map = CgroupMap::GetInstance();
-+    auto cgroup2 = map.FindController(CGROUPV2_CONTROLLER_NAME);
++    auto cgroup2 = map.FindController(CGROUPV2_HIERARCHY_NAME);
 +    if (cgroup2.IsUsable()) {
 +        *path = cgroup2.path();
 +        if (is_v2) *is_v2 = true;
@@ -1114,34 +1245,57 @@ index 267e62c..ebb4ef8 100644
 +    return false;
 +}
 +
- static bool CgroupGetMemcgAppsPath(std::string* path) {
-     CgroupController controller = CgroupMap::GetInstance().FindController("memory");
- 
-@@ -246,7 +263,7 @@ void removeAllProcessGroupsInternal(bool empty_only) {
+ static std::string ConvertUidToPath(const char* cgroup, uid_t uid) {
+     return StringPrintf("%s/uid_%u", cgroup, uid);
+ }
+@@ -91,7 +108,10 @@ static bool CgroupKillAvailable() {
+     static bool cgroup_kill_available = false;
+     std::call_once(f, []() {
+         std::string cg_kill;
+-        CgroupGetControllerPath(CGROUPV2_HIERARCHY_NAME, &cg_kill);
++        if (!GetProcessGroupControllerPath(&cg_kill)) {
++            cgroup_kill_available = false;
++            return;
++        }
+         // cgroup.kill is not on the root cgroup, so check a non-root cgroup that should always
+         // exist
+         cg_kill = ConvertUidToPath(cg_kill.c_str(), AID_ROOT) + '/' + PROCESSGROUP_CGROUP_KILL_FILE;
+@@ -286,7 +306,7 @@ void removeAllEmptyProcessGroups() {
      std::vector<std::string> cgroups;
      std::string path, memcg_apps_path;
  
--    if (CgroupGetControllerPath(CGROUPV2_CONTROLLER_NAME, &path)) {
+-    if (CgroupGetControllerPath(CGROUPV2_HIERARCHY_NAME, &path)) {
 +    if (GetProcessGroupControllerPath(&path)) {
          cgroups.push_back(path);
      }
      if (CgroupGetMemcgAppsPath(&memcg_apps_path) && memcg_apps_path != path) {
-@@ -418,7 +435,9 @@ static int DoKillProcessGroupOnce(const char* cgroup, uid_t uid, int initialPid,
- static int KillProcessGroup(uid_t uid, int initialPid, int signal, int retries,
-                             int* max_processes) {
+@@ -376,7 +396,9 @@ bool sendSignalToProcessGroup(uid_t uid, pid_t initialPid, int signal) {
+ 
+     if (CgroupsAvailable()) {
+         std::string hierarchy_root_path, cgroup_v2_path;
+-        CgroupGetControllerPath(CGROUPV2_HIERARCHY_NAME, &hierarchy_root_path);
++        if (!GetProcessGroupControllerPath(&hierarchy_root_path)) {
++            hierarchy_root_path.clear();
++        }
+         cgroup_v2_path = ConvertUidPidToPath(hierarchy_root_path.c_str(), uid, initialPid);
+ 
+         if (signal == SIGKILL && CgroupKillAvailable()) {
+@@ -539,7 +561,9 @@ static int KillProcessGroup(
+     if (!CgroupsAvailable() || !signal_ret) return signal_ret ? 0 : -1;
+ 
      std::string hierarchy_root_path;
--    CgroupGetControllerPath(CGROUPV2_CONTROLLER_NAME, &hierarchy_root_path);
+-    CgroupGetControllerPath(CGROUPV2_HIERARCHY_NAME, &hierarchy_root_path);
 +    if (!GetProcessGroupControllerPath(&hierarchy_root_path)) {
 +        return -1;
 +    }
-     const char* cgroup = hierarchy_root_path.c_str();
  
-     std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-@@ -558,8 +577,11 @@ int createProcessGroup(uid_t uid, int initialPid, bool memControl) {
-         }
+     const std::string cgroup_v2_path =
+             ConvertUidPidToPath(hierarchy_root_path.c_str(), uid, initialPid);
+@@ -709,8 +733,11 @@ int createProcessGroup(uid_t uid, pid_t initialPid, bool memControl) {
      }
  
--    CgroupGetControllerPath(CGROUPV2_CONTROLLER_NAME, &cgroup);
+     std::string cgroup;
+-    CgroupGetControllerPath(CGROUPV2_HIERARCHY_NAME, &cgroup);
 -    return createProcessGroupInternal(uid, initialPid, cgroup, true);
 +    bool use_v2 = false;
 +    if (!GetProcessGroupControllerPath(&cgroup, &use_v2)) {
@@ -1150,61 +1304,22 @@ index 267e62c..ebb4ef8 100644
 +    return createProcessGroupInternal(uid, initialPid, cgroup, use_v2);
  }
  
- static bool SetProcessGroupValue(int tid, const std::string& attr_name, int64_t value) {
+ static bool SetProcessGroupValue(pid_t tid, const std::string& attr_name, int64_t value) {
 diff --git a/libprocessgroup/setup/cgroup_map_write.cpp b/libprocessgroup/setup/cgroup_map_write.cpp
-index 3831ef2..1d75fb5 100644
+index 4e44c91..0b24c22 100644
 --- a/libprocessgroup/setup/cgroup_map_write.cpp
 +++ b/libprocessgroup/setup/cgroup_map_write.cpp
-@@ -278,6 +278,7 @@ static bool SetupCgroup(const CgroupDescriptor& descriptor) {
-                 if (mount("none", controller->path(), "cgroup2", MS_NODEV | MS_NOEXEC | MS_NOSUID,
-                           nullptr) < 0) {
-                     PLOG(ERROR) << "Failed to mount cgroup v2";
-+                    return false;
-                 }
-             }
+@@ -278,7 +278,7 @@ static bool MountV2CgroupController(const CgroupDescriptor& descriptor) {
+         if (mount("none", controller->path(), "cgroup2", MS_NODEV | MS_NOEXEC | MS_NOSUID,
+                   nullptr) < 0) {
+             PLOG(ERROR) << "Failed to mount cgroup v2";
+-            return IsOptionalController(controller);
++            return false;
+         }
+     }
  
-diff --git a/libutils/String8.cpp b/libutils/String8.cpp
-index 3690389..989527f 100644
---- a/libutils/String8.cpp
-+++ b/libutils/String8.cpp
-@@ -431,8 +431,7 @@ void String8::toLower()
- // ---------------------------------------------------------------------------
- // Path functions
- 
--static void setPathName(String8& s, const char* name) {
--    size_t len = strlen(name);
-+static void setPathNameLen(String8& s, const char* name, size_t len) {
-     char* buf = s.lockBuffer(len);
- 
-     memcpy(buf, name, len);
-@@ -444,6 +443,25 @@ static void setPathName(String8& s, const char* name) {
-     s.unlockBuffer(len);
- }
- 
-+static void setPathName(String8& s, const char* name) {
-+    setPathNameLen(s, name, strlen(name));
-+}
-+
-+extern "C" __attribute__((visibility("default")))
-+void _ZN7android7String811setPathNameEPKc(String8* self, const char* name) {
-+    setPathNameLen(*self, name, strlen(name));
-+}
-+
-+#ifdef __LP64__
-+extern "C" __attribute__((visibility("default")))
-+void _ZN7android7String811setPathNameEPKcm(String8* self, const char* name, size_t len) {
-+#else
-+extern "C" __attribute__((visibility("default")))
-+void _ZN7android7String811setPathNameEPKcj(String8* self, const char* name, size_t len) {
-+#endif
-+    setPathNameLen(*self, name, len);
-+}
-+
- String8 String8::getPathLeaf(void) const
- {
-     const char* cp;
 diff --git a/libutils/Threads.cpp b/libutils/Threads.cpp
-index e756fec..242bfa3 100644
+index 90ea29b..6a5bf06 100644
 --- a/libutils/Threads.cpp
 +++ b/libutils/Threads.cpp
 @@ -657,7 +657,9 @@ status_t Thread::readyToRun()
@@ -1229,3 +1344,39 @@ index e756fec..242bfa3 100644
  
      mRunning = true;
  
+diff --git a/libutils/binder/String8.cpp b/libutils/binder/String8.cpp
+index 1de9e8b..6ee541b 100644
+--- a/libutils/binder/String8.cpp
++++ b/libutils/binder/String8.cpp
+@@ -427,6 +427,31 @@ void String8::toLower()
+ // ---------------------------------------------------------------------------
+ // Path functions
+ 
++static void setPathNameLen(String8& s, const char* name, size_t len) {
++    char* buf = s.lockBuffer(len);
++
++    memcpy(buf, name, len);
++
++    // Make sure to truncate the string if there's an internal nul
++    buf[len] = 0;
++    s.unlockBuffer(len);
++}
++
++extern "C" __attribute__((visibility("default")))
++void _ZN7android7String811setPathNameEPKc(String8* self, const char* name) {
++    setPathNameLen(*self, name, strlen(name));
++}
++
++#ifdef __LP64__
++extern "C" __attribute__((visibility("default")))
++void _ZN7android7String811setPathNameEPKcm(String8* self, const char* name, size_t len) {
++#else
++extern "C" __attribute__((visibility("default")))
++void _ZN7android7String811setPathNameEPKcj(String8* self, const char* name, size_t len) {
++#endif
++    setPathNameLen(*self, name, len);
++}
++
+ // TODO: we should remove all the path functions from String8
+ #if defined(_WIN32)
+ #define OS_PATH_SEPARATOR '\\'

@@ -165,8 +165,7 @@ type wod_action_socket, file_type;
 type wod_sim_socket, file_type;
 type wod_ipsec_socket, file_type;
 
-# for labeling /mnt/cd-rom as iso9660
-type iso9660, fs_type;
+# iso9660 is defined in device/lineage/sepolicy/common/public/file.te
 
 # data_tmpfs_log
 type data_tmpfs_log_file, file_type, data_file_type, core_data_file_type;
@@ -198,8 +197,7 @@ type adbd_data_file, file_type, data_file_type;
 #autokd data file
 type autokd_data_file, file_type, data_file_type;
 
-#fuse
-type fuseblk, sdcard_type, fs_type, mlstrustedobject;
+# fuseblk is defined in system/sepolicy/public/file.te
 #typealias fuse alias sdcard_internal;
 type sdcard_internal, sdcard_type, fs_type, mlstrustedobject;
 #typealias vfat alias sdcard_external;

@@ -1,12 +1,12 @@
-diff --git a/jni/fmr/Android.mk b/jni/fmr/Android.mk
-index e21289e..69b7a2d 100644
---- a/jni/fmr/Android.mk
-+++ b/jni/fmr/Android.mk
-@@ -23,6 +23,7 @@ include $(CLEAR_VARS)
+diff --git a/jni/fmr/Android.bp b/jni/fmr/Android.bp
+index f2bfe0a..974bdf7 100644
+--- a/jni/fmr/Android.bp
++++ b/jni/fmr/Android.bp
+@@ -19,6 +19,7 @@ soong_namespace {
  
- LOCAL_MODULE := libfmjni
- LOCAL_MODULE_TAGS := optional
-+LOCAL_CFLAGS += -Wno-error
+ cc_library_shared {
+     name: "libfmjni",
++    cflags: ["-Wno-error"],
  
- LOCAL_SRC_FILES := \
-     fmr_core.cpp \
+     srcs: [
+         "fmr_core.cpp",

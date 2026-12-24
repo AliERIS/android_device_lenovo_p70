@@ -193,6 +193,7 @@ typeattribute orientationd coredomain;
 typeattribute permission_check coredomain;
 typeattribute poad coredomain;
 typeattribute ppl_agent coredomain;
+typeattribute ppp coredomain;
 typeattribute pppd_dt coredomain;
 typeattribute pppd_via coredomain;
 typeattribute pq coredomain;

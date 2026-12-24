@@ -1,20 +1,20 @@
 diff --git a/liblog/liblog.map.txt b/liblog/liblog.map.txt
-index f8d5ef0..e772042 100644
+index 440e7df..c246138 100644
 --- a/liblog/liblog.map.txt
 +++ b/liblog/liblog.map.txt
 @@ -8,6 +8,7 @@ LIBLOG {
      __android_log_print;
      __android_log_vprint;
      __android_log_write;
-+    __xlog_buf_printf; # vndk
++    __xlog_buf_printf; # llndk
    local:
      *;
  };
 diff --git a/liblog/logger_write.cpp b/liblog/logger_write.cpp
-index 9a9a126..464eabd 100644
+index 2ed4887..b4ed5a9 100644
 --- a/liblog/logger_write.cpp
 +++ b/liblog/logger_write.cpp
-@@ -25,6 +25,7 @@
+@@ -27,6 +27,7 @@
  
  #ifdef __BIONIC__
  #include <android/set_abort_message.h>
@@ -22,7 +22,7 @@ index 9a9a126..464eabd 100644
  #endif
  
  #include <atomic>
-@@ -519,3 +520,28 @@ int __android_log_security_bswrite(int32_t tag, const char* payload) {
+@@ -578,3 +579,28 @@ int __android_log_security_bswrite(int32_t tag, const char* payload) {
  
    return write_to_log(LOG_ID_SECURITY, vec, 4);
  }

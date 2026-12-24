@@ -36,3 +36,6 @@ PRODUCT_RESTRICT_VENDOR_FILES := false
 
 # Boot animation resolution (720p)
 TARGET_BOOT_ANIMATION_RES := 720
+
+# Disable APEX compression for Linux 3.10 dm-verity compatibility
+PRODUCT_COMPRESSED_APEX := false

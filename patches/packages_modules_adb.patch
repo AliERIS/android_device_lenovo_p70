@@ -1,8 +1,8 @@
 diff --git a/adb.h b/adb.h
-index 9dfaf3e..a3b0945 100644
+index da546f6..cdad981 100644
 --- a/adb.h
 +++ b/adb.h
-@@ -212,6 +212,7 @@ extern const char* adb_device_banner;
+@@ -215,6 +215,7 @@ extern const char* adb_device_banner;
  #define ABB_ARG_DELIMETER ('\0')
  
  #if !ADB_HOST
@@ -11,10 +11,10 @@ index 9dfaf3e..a3b0945 100644
  #define USB_FFS_ADB_EP(x) USB_FFS_ADB_PATH #x
  
 diff --git a/daemon/main.cpp b/daemon/main.cpp
-index 3280ac7..33da620 100644
+index e2ead88..20c5899 100644
 --- a/daemon/main.cpp
 +++ b/daemon/main.cpp
-@@ -244,7 +244,8 @@ int adbd_main(int server_port) {
+@@ -235,7 +235,8 @@ int adbd_main(int server_port) {
      bool is_usb = false;
  
  #if defined(__ANDROID__)
@@ -25,7 +25,7 @@ index 3280ac7..33da620 100644
          usb_init();
          is_usb = true;
 diff --git a/daemon/usb.cpp b/daemon/usb.cpp
-index 6c3f735..7e898b0 100644
+index f9e085f..d5d7b91 100644
 --- a/daemon/usb.cpp
 +++ b/daemon/usb.cpp
 @@ -32,6 +32,7 @@
@@ -36,7 +36,7 @@ index 6c3f735..7e898b0 100644
  #include <future>
  #include <memory>
  #include <mutex>
-@@ -770,6 +771,127 @@ static void usb_ffs_open_thread() {
+@@ -785,6 +786,127 @@ static void usb_ffs_open_thread() {
      }
  }
  

@@ -1,0 +1,22 @@
+diff --git a/build/soong/policy.go b/build/soong/policy.go
+index cbcc57a..4e8de6a 100644
+--- a/build/soong/policy.go
++++ b/build/soong/policy.go
+@@ -173,7 +173,7 @@ func (c *policyConf) sepolicySplit(ctx android.ModuleContext) string {
+ 	if c.cts() {
+ 		return "cts"
+ 	}
+-	if c.isTargetRecovery() {
++	if c.isTargetRecovery() || ctx.DeviceConfig().BuildBrokenTrebleSyspropNeverallow() {
+ 		return "false"
+ 	}
+ 	return strconv.FormatBool(true)
+@@ -183,7 +183,7 @@ func (c *policyConf) compatibleProperty(ctx android.ModuleContext) string {
+ 	if c.cts() {
+ 		return "cts"
+ 	}
+-	if c.isTargetRecovery() {
++	if c.isTargetRecovery() || ctx.DeviceConfig().BuildBrokenTrebleSyspropNeverallow() {
+ 		return "false"
+ 	}
+ 	return "true"

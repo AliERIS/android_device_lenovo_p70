@@ -1,8 +1,8 @@
 diff --git a/system/gd/hci/controller.cc b/system/gd/hci/controller.cc
-index 10023e3..fc52451 100644
+index 6facfef..32ec864 100644
 --- a/system/gd/hci/controller.cc
 +++ b/system/gd/hci/controller.cc
-@@ -280,6 +280,12 @@ struct Controller::impl {
+@@ -332,6 +332,12 @@ struct Controller::impl {
      auto complete_view = ReadLocalExtendedFeaturesCompleteView::Create(view);
      ASSERT(complete_view.IsValid());
      ErrorCode status = complete_view.GetStatus();
@@ -15,3 +15,14 @@ index 10023e3..fc52451 100644
      ASSERT_LOG(status == ErrorCode::SUCCESS, "Status 0x%02hhx, %s", status, ErrorCodeText(status).c_str());
      uint8_t page_number = complete_view.GetPageNumber();
      extended_lmp_features_array_.push_back(complete_view.GetExtendedLmpFeatures());
+@@ -427,6 +433,10 @@ struct Controller::impl {
+   }
+ 
+   void read_default_erroneous_data_reporting_handler(CommandCompleteView view) {
++    if (!view.IsValid()) {
++      LOG_ERROR("invalid command complete packet");
++      return;
++    }
+     ASSERT(view.GetCommandOpCode() == OpCode::READ_DEFAULT_ERRONEOUS_DATA_REPORTING);
+     auto complete_view = ReadDefaultErroneousDataReportingCompleteView::Create(view);
+     // Check to see that the opcode was correct.

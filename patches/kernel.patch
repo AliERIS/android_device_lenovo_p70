@@ -1,13 +1,53 @@
-diff --git a/scripts/Makefile.host b/scripts/Makefile.host
-index 1ac414fd..8c3dc7b2 100644
---- a/scripts/Makefile.host
-+++ b/scripts/Makefile.host
-@@ -112,7 +112,7 @@ hostcxx_flags  = -Wp,-MD,$(depfile) $(__hostcxx_flags)
- # Create executable from a single .c file
- # host-csingle -> Executable
- quiet_cmd_host-csingle 	= HOSTCC  $@
--      cmd_host-csingle	= $(HOSTCC) $(hostc_flags) -o $@ $< \
-+      cmd_host-csingle	= $(HOSTCC) $(hostc_flags) $(HOSTLDFLAGS) -o $@ $< \
- 	  	$(HOST_LOADLIBES) $(HOSTLOADLIBES_$(@F))
- $(host-csingle): $(obj)/%: $(src)/%.c FORCE
- 	$(call if_changed_dep,host-csingle)
+diff --git a/fs/pnode.c b/fs/pnode.c
+index 3846761a..da06a012 100644
+--- a/fs/pnode.c
++++ b/fs/pnode.c
+@@ -409,11 +409,11 @@ static struct mount *next_descendent(struct mount *root, struct mount *cur)
+ {
+ 	if (!IS_MNT_NEW(cur) && !list_empty(&cur->mnt_slave_list))
+ 		return first_slave(cur);
+-	do {
++	while (cur != root && cur->mnt_master) {
+ 		if (cur->mnt_slave.next != &cur->mnt_master->mnt_slave_list)
+ 			return next_slave(cur);
+ 		cur = cur->mnt_master;
+-	} while (cur != root);
++	}
+ 	return NULL;
+ }
+ 
+diff --git a/fs/proc/fd.c b/fs/proc/fd.c
+index d7a4a28e..029814fb 100644
+--- a/fs/proc/fd.c
++++ b/fs/proc/fd.c
+@@ -302,11 +302,17 @@ static struct dentry *proc_lookupfd(struct inode *dir, struct dentry *dentry,
+  */
+ int proc_fd_permission(struct inode *inode, int mask)
+ {
++	struct task_struct *p;
+ 	int rv = generic_permission(inode, mask);
+ 	if (rv == 0)
+ 		return 0;
+-	if (task_pid(current) == proc_pid(inode))
++
++	rcu_read_lock();
++	p = pid_task(proc_pid(inode), PIDTYPE_PID);
++	if (p && same_thread_group(p, current))
+ 		rv = 0;
++	rcu_read_unlock();
++
+ 	return rv;
+ }
+ 
+diff --git a/kernel/sched/cpuacct.c b/kernel/sched/cpuacct.c
+index dbb7e2cd..2e4d5051 100644
+--- a/kernel/sched/cpuacct.c
++++ b/kernel/sched/cpuacct.c
+@@ -290,6 +290,7 @@ struct cgroup_subsys cpuacct_subsys = {
+ 	.name		= "cpuacct",
+ 	.css_alloc	= cpuacct_css_alloc,
+ 	.css_free	= cpuacct_css_free,
++	.allow_attach	= subsys_cgroup_allow_attach,
+ 	.subsys_id	= cpuacct_subsys_id,
+ 	.base_cftypes	= files,
+ 	.early_init	= 1,

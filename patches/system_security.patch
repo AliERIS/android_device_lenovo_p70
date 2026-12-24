@@ -1,10 +1,10 @@
 diff --git a/keystore2/src/utils.rs b/keystore2/src/utils.rs
-index 08d3a8e..575069f 100644
+index a3fd882..20d4246 100644
 --- a/keystore2/src/utils.rs
 +++ b/keystore2/src/utils.rs
-@@ -45,33 +45,35 @@ use keystore2_apc_compat::{
- use keystore2_crypto::{aes_gcm_decrypt, aes_gcm_encrypt, ZVec};
- use std::iter::IntoIterator;
+@@ -53,33 +53,35 @@ use std::iter::IntoIterator;
+ /// 999912312359559, which is 253402300799000 ms from Jan 1, 1970.
+ pub const UNDEFINED_NOT_AFTER: i64 = 253402300799000i64;
  
 +fn with_calling_sid_or_pidcon<T, F>(f: F) -> anyhow::Result<T>
 +where
@@ -29,9 +29,9 @@ index 08d3a8e..575069f 100644
  pub fn check_keystore_permission(perm: KeystorePerm) -> anyhow::Result<()> {
 -    ThreadState::with_calling_sid(|calling_sid| {
 -        permission::check_keystore_permission(
--            calling_sid.ok_or_else(Error::sys).context(
--                "In check_keystore_permission: Cannot check permission without calling_sid.",
--            )?,
+-            calling_sid
+-                .ok_or_else(Error::sys)
+-                .context(ks_err!("Cannot check permission without calling_sid."))?,
 -            perm,
 -        )
 -    })
@@ -44,9 +44,9 @@ index 08d3a8e..575069f 100644
  pub fn check_grant_permission(access_vec: KeyPermSet, key: &KeyDescriptor) -> anyhow::Result<()> {
 -    ThreadState::with_calling_sid(|calling_sid| {
 -        permission::check_grant_permission(
--            calling_sid.ok_or_else(Error::sys).context(
--                "In check_grant_permission: Cannot check permission without calling_sid.",
--            )?,
+-            calling_sid
+-                .ok_or_else(Error::sys)
+-                .context(ks_err!("Cannot check permission without calling_sid."))?,
 -            access_vec,
 -            key,
 -        )
@@ -55,7 +55,7 @@ index 08d3a8e..575069f 100644
  }
  
  /// This function uses its namesake in the permission module and in
-@@ -82,12 +84,10 @@ pub fn check_key_permission(
+@@ -90,12 +92,10 @@ pub fn check_key_permission(
      key: &KeyDescriptor,
      access_vector: &Option<KeyPermSet>,
  ) -> anyhow::Result<()> {
@@ -65,7 +65,7 @@ index 08d3a8e..575069f 100644
              ThreadState::get_calling_uid(),
 -            calling_sid
 -                .ok_or_else(Error::sys)
--                .context("In check_key_permission: Cannot check permission without calling_sid.")?,
+-                .context(ks_err!("Cannot check permission without calling_sid."))?,
 +            sid,
              perm,
              key,

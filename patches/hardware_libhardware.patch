@@ -1,7 +1,7 @@
-diff --git a/include/hardware/audio.h b/include/hardware/audio.h
+diff --git a/include_all/hardware/audio.h b/include_all/hardware/audio.h
 index daaa16f..9cf637d 100644
---- a/include/hardware/audio.h
-+++ b/include/hardware/audio.h
+--- a/include_all/hardware/audio.h
++++ b/include_all/hardware/audio.h
 @@ -942,25 +942,6 @@ struct audio_hw_device {
      void (*close_input_stream)(struct audio_hw_device *dev,
                                 struct audio_stream_in *stream_in);

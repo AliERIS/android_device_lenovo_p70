@@ -1,48 +1,127 @@
+diff --git a/framework/src/android/net/BpfNetMapsReader.java b/framework/src/android/net/BpfNetMapsReader.java
+index ee422ab..79a426e 100644
+--- a/framework/src/android/net/BpfNetMapsReader.java
++++ b/framework/src/android/net/BpfNetMapsReader.java
+@@ -124,7 +124,7 @@ public class BpfNetMapsReader {
+                 return new BpfMap<>(CONFIGURATION_MAP_PATH, BpfMap.BPF_F_RDONLY,
+                         S32.class, U32.class);
+             } catch (ErrnoException e) {
+-                throw new IllegalStateException("Cannot open configuration map", e);
++                return null;
+             }
+         }
+ 
+@@ -134,7 +134,7 @@ public class BpfNetMapsReader {
+                 return new BpfMap<>(UID_OWNER_MAP_PATH, BpfMap.BPF_F_RDONLY,
+                         S32.class, UidOwnerValue.class);
+             } catch (ErrnoException e) {
+-                throw new IllegalStateException("Cannot open uid owner map", e);
++                return null;
+             }
+         }
+ 
+@@ -144,7 +144,7 @@ public class BpfNetMapsReader {
+                 return new BpfMap<>(DATA_SAVER_ENABLED_MAP_PATH, BpfMap.BPF_F_RDONLY, S32.class,
+                         U8.class);
+             } catch (ErrnoException e) {
+-                throw new IllegalStateException("Cannot open data saver enabled map", e);
++                return null;
+             }
+         }
+     }
+@@ -190,6 +190,7 @@ public class BpfNetMapsReader {
+     public static boolean isChainEnabled(
+             final IBpfMap<S32, U32> configurationMap, final int chain) {
+         throwIfPreT("isChainEnabled is not available on pre-T devices");
++        if (configurationMap == null) return false;
+ 
+         final long match = getMatchByFirewallChain(chain);
+         try {
+@@ -215,6 +216,7 @@ public class BpfNetMapsReader {
+     public static int getUidRule(final IBpfMap<S32, UidOwnerValue> uidOwnerMap,
+             final int chain, final int uid) {
+         throwIfPreT("getUidRule is not available on pre-T devices");
++        if (uidOwnerMap == null) return FIREWALL_RULE_ALLOW;
+ 
+         final long match = getMatchByFirewallChain(chain);
+         final boolean isAllowList = isFirewallAllowList(chain);
+@@ -243,6 +245,7 @@ public class BpfNetMapsReader {
+     public boolean isUidNetworkingBlocked(final int uid, boolean isNetworkMetered,
+             boolean isDataSaverEnabled) {
+         throwIfPreT("isUidBlockedByFirewallChains is not available on pre-T devices");
++        if (mConfigurationMap == null || mUidOwnerMap == null) return false;
+ 
+         final long uidRuleConfig;
+         final long uidMatch;
+@@ -276,6 +279,7 @@ public class BpfNetMapsReader {
+      */
+     public boolean getDataSaverEnabled() {
+         throwIfPreT("getDataSaverEnabled is not available on pre-T devices");
++        if (mDataSaverEnabledMap == null) return false;
+ 
+         try {
+             return mDataSaverEnabledMap.getValue(DATA_SAVER_ENABLED_KEY).val == DATA_SAVER_ENABLED;
+diff --git a/netbpfload/NetBpfLoad.cpp b/netbpfload/NetBpfLoad.cpp
+index 8af4dd4..37b34d9 100644
+--- a/netbpfload/NetBpfLoad.cpp
++++ b/netbpfload/NetBpfLoad.cpp
+@@ -253,6 +253,15 @@ int main(int argc, char** argv, char * const envp[]) {
+           android::bpf::kernelVersion(), is_platform, is_mainline,
+           has_platform_bpfloader_rc, has_platform_netbpfload_rc);
+ 
++    if (!android::bpf::isBpfSupported()) {
++        ALOGW("Kernel < 4.9 lacks eBPF; skipping netbpfload and marking bpf.progs_loaded=1");
++        if (!android::base::SetProperty("bpf.progs_loaded", "1")) {
++            ALOGE("Failed to set bpf.progs_loaded property");
++            return 1;
++        }
++        return 0;
++    }
++
+     if (!is_platform && !is_mainline) {
+         ALOGE("Unable to determine if we're platform or mainline netbpfload.");
+         return 1;
 diff --git a/netd/BpfHandler.cpp b/netd/BpfHandler.cpp
-index 6ae26c3..544434b 100644
+index 2252e07..187f755 100644
 --- a/netd/BpfHandler.cpp
 +++ b/netd/BpfHandler.cpp
-@@ -21,6 +21,7 @@
- #include <linux/bpf.h>
+@@ -23,6 +23,7 @@
  
  #include <android-base/unique_fd.h>
+ #include <android-modules-utils/sdk_level.h>
 +#include <bpf/BpfUtils.h>
  #include <bpf/WaitForProgsLoaded.h>
  #include <log/log.h>
  #include <netdutils/UidConstants.h>
-@@ -94,6 +95,10 @@ BpfHandler::BpfHandler(uint32_t perUidLimit, uint32_t totalLimit)
+@@ -156,6 +157,10 @@ BpfHandler::BpfHandler(uint32_t perUidLimit, uint32_t totalLimit)
      : mPerUidStatsEntriesLimit(perUidLimit), mTotalUidStatsEntriesLimit(totalLimit) {}
  
  Status BpfHandler::init(const char* cg2_path) {
-+    if (!android::bpf::isBpfSupported()) {
++    if (!bpf::isBpfSupported()) {
 +        ALOGW("Kernel < 4.9 lacks eBPF; skipping BpfHandler init");
 +        return netdutils::status::ok;
 +    }
      // Make sure BPF programs are loaded before doing anything
      android::bpf::waitForProgsLoaded();
      ALOGI("BPF programs are loaded");
-@@ -127,6 +132,9 @@ bool BpfHandler::hasUpdateDeviceStatsPermission(uid_t uid) {
+@@ -190,6 +195,7 @@ bool BpfHandler::hasUpdateDeviceStatsPermission(uid_t uid) {
  }
  
  int BpfHandler::tagSocket(int sockFd, uint32_t tag, uid_t chargeUid, uid_t realUid) {
-+    if (!android::bpf::isBpfSupported()) {
-+        return 0;
-+    }
-     std::lock_guard guard(mMutex);
-     if (chargeUid != realUid && !hasUpdateDeviceStatsPermission(realUid)) {
-         return -EPERM;
-@@ -235,6 +243,9 @@ int BpfHandler::tagSocket(int sockFd, uint32_t tag, uid_t chargeUid, uid_t realU
++    if (!bpf::isBpfSupported()) return 0;
+     if (!mCookieTagMap.isValid()) return -EPERM;
+ 
+     if (chargeUid != realUid && !hasUpdateDeviceStatsPermission(realUid)) return -EPERM;
+@@ -296,6 +302,7 @@ int BpfHandler::tagSocket(int sockFd, uint32_t tag, uid_t chargeUid, uid_t realU
  }
  
  int BpfHandler::untagSocket(int sockFd) {
-+    if (!android::bpf::isBpfSupported()) {
-+        return 0;
-+    }
-     std::lock_guard guard(mMutex);
++    if (!bpf::isBpfSupported()) return 0;
      uint64_t sock_cookie = getSocketCookie(sockFd);
+     if (!sock_cookie) return -errno;
  
 diff --git a/service-t/native/libs/libnetworkstats/BpfNetworkStats.cpp b/service-t/native/libs/libnetworkstats/BpfNetworkStats.cpp
-index 9ebef4d..7f45f33 100644
+index d3e331e..779976b 100644
 --- a/service-t/native/libs/libnetworkstats/BpfNetworkStats.cpp
 +++ b/service-t/native/libs/libnetworkstats/BpfNetworkStats.cpp
 @@ -26,6 +26,7 @@
@@ -50,59 +129,109 @@ index 9ebef4d..7f45f33 100644
  #include "android-base/unique_fd.h"
  #include "bpf/BpfMap.h"
 +#include "bpf/BpfUtils.h"
- #include "bpf_shared.h"
+ #include "netd.h"
  #include "netdbpf/BpfNetworkStats.h"
  
-@@ -58,6 +59,7 @@ int bpfGetUidStatsInternal(uid_t uid, Stats* stats,
+@@ -81,6 +82,7 @@ int bpfGetUidStatsInternal(uid_t uid, StatsValue* stats,
  }
  
- int bpfGetUidStats(uid_t uid, Stats* stats) {
+ int bpfGetUidStats(uid_t uid, StatsValue* stats) {
 +    if (!isBpfSupported()) return -EOPNOTSUPP;
-     BpfMapRO<uint32_t, StatsValue> appUidStatsMap(APP_UID_STATS_MAP_PATH);
- 
-     if (!appUidStatsMap.isValid()) {
-@@ -100,6 +102,7 @@ int bpfGetIfaceStatsInternal(const char* iface, Stats* stats,
+     static BpfMapRO<uint32_t, StatsValue> appUidStatsMap(APP_UID_STATS_MAP_PATH);
+     return bpfGetUidStatsInternal(uid, stats, appUidStatsMap);
+ }
+@@ -113,6 +115,7 @@ int bpfGetIfaceStatsInternal(const char* iface, StatsValue* stats,
  }
  
- int bpfGetIfaceStats(const char* iface, Stats* stats) {
+ int bpfGetIfaceStats(const char* iface, StatsValue* stats) {
 +    if (!isBpfSupported()) return -EOPNOTSUPP;
-     BpfMapRO<uint32_t, StatsValue> ifaceStatsMap(IFACE_STATS_MAP_PATH);
-     int ret;
-     if (!ifaceStatsMap.isValid()) {
-@@ -186,6 +189,7 @@ int parseBpfNetworkStatsDetailInternal(std::vector<stats_line>* lines,
- int parseBpfNetworkStatsDetail(std::vector<stats_line>* lines,
-                                const std::vector<std::string>& limitIfaces, int limitTag,
-                                int limitUid) {
+     return bpfGetIfaceStatsInternal(iface, stats, getIfaceStatsMap(), ifindex2name);
+ }
+ 
+@@ -128,6 +131,7 @@ int bpfGetIfIndexStatsInternal(uint32_t ifindex, StatsValue* stats,
+ }
+ 
+ int bpfGetIfIndexStats(int ifindex, StatsValue* stats) {
 +    if (!isBpfSupported()) return -EOPNOTSUPP;
-     BpfMapRO<uint32_t, IfaceValue> ifaceIndexNameMap(IFACE_INDEX_NAME_MAP_PATH);
-     if (!ifaceIndexNameMap.isValid()) {
-         int ret = -errno;
-@@ -262,6 +266,7 @@ int parseBpfNetworkStatsDevInternal(std::vector<stats_line>* lines,
+     return bpfGetIfIndexStatsInternal(ifindex, stats, getIfaceStatsMap());
+ }
+ 
+@@ -192,6 +196,7 @@ int parseBpfNetworkStatsDetailInternal(std::vector<stats_line>& lines,
+ }
+ 
+ int parseBpfNetworkStatsDetail(std::vector<stats_line>* lines) {
++    if (!isBpfSupported()) return -EOPNOTSUPP;
+     static BpfMapRO<uint32_t, uint32_t> configurationMap(CONFIGURATION_MAP_PATH);
+     static BpfMap<StatsKey, StatsValue> statsMapA(STATS_MAP_A_PATH);
+     static BpfMap<StatsKey, StatsValue> statsMapB(STATS_MAP_B_PATH);
+@@ -268,6 +273,7 @@ int parseBpfNetworkStatsDevInternal(std::vector<stats_line>& lines,
  }
  
  int parseBpfNetworkStatsDev(std::vector<stats_line>* lines) {
 +    if (!isBpfSupported()) return -EOPNOTSUPP;
-     int ret = 0;
-     BpfMapRO<uint32_t, IfaceValue> ifaceIndexNameMap(IFACE_INDEX_NAME_MAP_PATH);
-     if (!ifaceIndexNameMap.isValid()) {
+     return parseBpfNetworkStatsDevInternal(*lines, getIfaceStatsMap(), ifindex2name);
+ }
+ 
+diff --git a/service-t/src/com/android/server/net/BpfInterfaceMapHelper.java b/service-t/src/com/android/server/net/BpfInterfaceMapHelper.java
+index 3c95b8e..2977ee7 100644
+--- a/service-t/src/com/android/server/net/BpfInterfaceMapHelper.java
++++ b/service-t/src/com/android/server/net/BpfInterfaceMapHelper.java
+@@ -67,6 +67,9 @@ public class BpfInterfaceMapHelper {
+ 
+     /** get interface name by interface index from bpf map */
+     public String getIfNameByIndex(final int index) {
++        if (mIndexToIfaceBpfMap == null) {
++            return null;
++        }
+         try {
+             final InterfaceMapValue value = mIndexToIfaceBpfMap.getValue(new S32(index));
+             if (value == null) {
 diff --git a/service-t/src/com/android/server/net/NetworkStatsFactory.java b/service-t/src/com/android/server/net/NetworkStatsFactory.java
-index 3b93f1a..6c20cf7 100644
+index 5f66f47..80a9c02 100644
 --- a/service-t/src/com/android/server/net/NetworkStatsFactory.java
 +++ b/service-t/src/com/android/server/net/NetworkStatsFactory.java
-@@ -164,7 +164,7 @@ public class NetworkStatsFactory {
-     }
- 
-     public NetworkStatsFactory(@NonNull Context ctx) {
--        this(ctx, new File("/proc/"), true);
-+        this(ctx, new File("/proc/"), new File("/sys/fs/bpf/netd_shared/map_netd_stats_map_A").exists());
-     }
- 
-     @VisibleForTesting
+@@ -88,6 +88,7 @@ public class NetworkStatsFactory {
+             final NetworkStats stats = new NetworkStats(SystemClock.elapsedRealtime(), 0);
+             final int ret = nativeReadNetworkStatsDetail(stats);
+             if (ret != 0) {
++                if (ret == -95 /* EOPNOTSUPP */) return stats;
+                 throw new IOException("Failed to parse network stats");
+             }
+             return stats;
+@@ -101,6 +102,7 @@ public class NetworkStatsFactory {
+             final NetworkStats stats = new NetworkStats(SystemClock.elapsedRealtime(), 6);
+             final int ret = nativeReadNetworkStatsDev(stats);
+             if (ret != 0) {
++                if (ret == -95 /* EOPNOTSUPP */) return stats;
+                 throw new IOException("Failed to parse bpf iface stats");
+             }
+             return stats;
 diff --git a/service-t/src/com/android/server/net/NetworkStatsService.java b/service-t/src/com/android/server/net/NetworkStatsService.java
-index 4f0f341..0300175 100644
+index f7f133c..794951a 100644
 --- a/service-t/src/com/android/server/net/NetworkStatsService.java
 +++ b/service-t/src/com/android/server/net/NetworkStatsService.java
-@@ -1709,7 +1709,6 @@ public class NetworkStatsService extends INetworkStatsService.Stub {
+@@ -649,7 +649,9 @@ public class NetworkStatsService extends INetworkStatsService.Stub {
+         // NetworkStatsService starts Java SkDestroyListener (new code).
+         final BpfNetMaps bpfNetMaps = mDeps.makeBpfNetMaps(mContext);
+         mSkDestroyListener = mDeps.makeSkDestroyListener(mCookieTagMap, mHandler);
+-        mHandler.post(mSkDestroyListener::start);
++        if (mCookieTagMap != null) {
++            mHandler.post(mSkDestroyListener::start);
++        }
+     }
+ 
+     /**
+@@ -860,7 +862,8 @@ public class NetworkStatsService extends INetworkStatsService.Stub {
+             try {
+                 return new BpfMap<>(IFACE_STATS_MAP_PATH, S32.class, StatsMapValue.class);
+             } catch (ErrnoException e) {
+-                throw new IllegalStateException("Failed to open interface stats map", e);
++                Log.w(TAG, "Failed to open interface stats map: " + e);
++                return null;
+             }
+         }
+ 
+@@ -1838,7 +1841,6 @@ public class NetworkStatsService extends INetworkStatsService.Stub {
  
      private void setKernelCounterSet(int uid, int set) {
          if (mUidCounterSetMap == null) {
@@ -110,7 +239,7 @@ index 4f0f341..0300175 100644
              return;
          }
  
-@@ -2401,6 +2400,7 @@ public class NetworkStatsService extends INetworkStatsService.Stub {
+@@ -2564,6 +2566,7 @@ public class NetworkStatsService extends INetworkStatsService.Stub {
  
      private <K extends StatsMapKey, V extends StatsMapValue> void deleteStatsMapTagData(
              IBpfMap<K, V> statsMap, int uid) {
@@ -118,7 +247,7 @@ index 4f0f341..0300175 100644
          try {
              statsMap.forEach((key, value) -> {
                  if (key.uid == uid) {
-@@ -2421,39 +2421,45 @@ public class NetworkStatsService extends INetworkStatsService.Stub {
+@@ -2584,39 +2587,45 @@ public class NetworkStatsService extends INetworkStatsService.Stub {
       * @param uid
       */
      private void deleteKernelTagData(int uid) {
@@ -165,12 +294,12 @@ index 4f0f341..0300175 100644
          deleteStatsMapTagData(mStatsMapB, uid);
  
 -        try {
--            mUidCounterSetMap.deleteEntry(new U32(uid));
+-            mUidCounterSetMap.deleteEntry(new S32(uid));
 -        } catch (ErrnoException e) {
 -            logErrorIfNotErrNoent(e, "Failed to delete tag data from uid counter set map");
 +        if (mUidCounterSetMap != null) {
 +            try {
-+                mUidCounterSetMap.deleteEntry(new U32(uid));
++                mUidCounterSetMap.deleteEntry(new S32(uid));
 +            } catch (ErrnoException e) {
 +                logErrorIfNotErrNoent(e, "Failed to delete tag data from uid counter set map");
 +            }
@@ -189,131 +318,291 @@ index 4f0f341..0300175 100644
          }
      }
  
-diff --git a/service/native/TrafficController.cpp b/service/native/TrafficController.cpp
-index 4923b00..08752c1 100644
---- a/service/native/TrafficController.cpp
-+++ b/service/native/TrafficController.cpp
-@@ -195,6 +195,10 @@ Status TrafficController::initMaps() {
- }
+@@ -3062,6 +3071,7 @@ public class NetworkStatsService extends INetworkStatsService.Stub {
  
- Status TrafficController::start() {
-+    if (!mBpfEnabled) {
-+        ALOGW("Kernel < 4.9 lacks eBPF; skipping TrafficController BPF setup");
-+        return netdutils::status::ok;
-+    }
-     RETURN_IF_NOT_OK(initMaps());
+     @GuardedBy("mStatsLock")
+     private void dumpIfaceStatsMapLocked(final IndentingPrintWriter pw) {
++        if (mIfaceStatsMap == null) return;
+         BpfDump.dumpMap(mIfaceStatsMap, pw, "mIfaceStatsMap",
+                 "ifaceIndex ifaceName rxBytes rxPackets txBytes txPackets",
+                 (key, value) -> {
+diff --git a/service/jni/com_android_server_connectivity_ClatCoordinator.cpp b/service/jni/com_android_server_connectivity_ClatCoordinator.cpp
+index c125bd6..ac035c1 100644
+--- a/service/jni/com_android_server_connectivity_ClatCoordinator.cpp
++++ b/service/jni/com_android_server_connectivity_ClatCoordinator.cpp
+@@ -112,6 +112,12 @@ static void verifyClatPerms() {
+     // Clat BPF was only mainlined during T.
+     if (!modules::sdklevel::IsAtLeastT()) return;
  
-     // Fetch the list of currently-existing interfaces. At this point NetlinkHandler is
-@@ -245,6 +249,7 @@ Status TrafficController::start() {
- }
- 
- int TrafficController::addInterface(const char* name, uint32_t ifaceIndex) {
-+    if (!mBpfEnabled) return 0;
-     IfaceValue iface;
-     if (ifaceIndex == 0) {
-         ALOGE("Unknown interface %s(%d)", name, ifaceIndex);
-@@ -262,6 +267,7 @@ int TrafficController::addInterface(const char* name, uint32_t ifaceIndex) {
- 
- Status TrafficController::updateOwnerMapEntry(UidOwnerMatchType match, uid_t uid, FirewallRule rule,
-                                               FirewallType type) {
-+    if (!mBpfEnabled) return netdutils::status::ok;
-     std::lock_guard guard(mMutex);
-     if ((rule == ALLOW && type == ALLOWLIST) || (rule == DENY && type == DENYLIST)) {
-         RETURN_IF_NOT_OK(addRule(uid, match));
-@@ -315,6 +321,7 @@ Status TrafficController::addRule(uint32_t uid, UidOwnerMatchType match, uint32_
- 
- Status TrafficController::updateUidOwnerMap(const uint32_t uid,
-                                             UidOwnerMatchType matchType, IptOp op) {
-+    if (!mBpfEnabled) return netdutils::status::ok;
-     std::lock_guard guard(mMutex);
-     if (op == IptOpDelete) {
-         RETURN_IF_NOT_OK(removeRule(uid, matchType));
-@@ -399,6 +406,7 @@ int TrafficController::changeUidOwnerRule(ChildChain chain, uid_t uid, FirewallR
- 
- Status TrafficController::replaceRulesInMap(const UidOwnerMatchType match,
-                                             const std::vector<int32_t>& uids) {
-+    if (!mBpfEnabled) return netdutils::status::ok;
-     std::lock_guard guard(mMutex);
-     std::set<int32_t> uidSet(uids.begin(), uids.end());
-     std::vector<uint32_t> uidsToDelete;
-@@ -423,6 +431,7 @@ Status TrafficController::replaceRulesInMap(const UidOwnerMatchType match,
- 
- Status TrafficController::addUidInterfaceRules(const int iif,
-                                                const std::vector<int32_t>& uidsToAdd) {
-+    if (!mBpfEnabled) return netdutils::status::ok;
-     std::lock_guard guard(mMutex);
- 
-     for (auto uid : uidsToAdd) {
-@@ -435,6 +444,7 @@ Status TrafficController::addUidInterfaceRules(const int iif,
- }
- 
- Status TrafficController::removeUidInterfaceRules(const std::vector<int32_t>& uidsToDelete) {
-+    if (!mBpfEnabled) return netdutils::status::ok;
-     std::lock_guard guard(mMutex);
- 
-     for (auto uid : uidsToDelete) {
-@@ -448,6 +458,7 @@ Status TrafficController::removeUidInterfaceRules(const std::vector<int32_t>& ui
- 
- int TrafficController::replaceUidOwnerMap(const std::string& name, bool isAllowlist __unused,
-                                           const std::vector<int32_t>& uids) {
-+    if (!mBpfEnabled) return 0;
-     // FirewallRule rule = isAllowlist ? ALLOW : DENY;
-     // FirewallType type = isAllowlist ? ALLOWLIST : DENYLIST;
-     Status res;
-@@ -479,6 +490,7 @@ int TrafficController::replaceUidOwnerMap(const std::string& name, bool isAllowl
- }
- 
- int TrafficController::toggleUidOwnerMap(ChildChain chain, bool enable) {
-+    if (!mBpfEnabled) return 0;
-     std::lock_guard guard(mMutex);
-     uint32_t key = UID_RULES_CONFIGURATION_KEY;
-     auto oldConfigure = mConfigurationMap.readValue(key);
-@@ -528,6 +540,7 @@ int TrafficController::toggleUidOwnerMap(ChildChain chain, bool enable) {
- }
- 
- Status TrafficController::swapActiveStatsMap() {
-+    if (!mBpfEnabled) return netdutils::status::ok;
-     std::lock_guard guard(mMutex);
- 
-     uint32_t key = CURRENT_STATS_MAP_CONFIGURATION_KEY;
-@@ -566,6 +579,7 @@ Status TrafficController::swapActiveStatsMap() {
- }
- 
- void TrafficController::setPermissionForUids(int permission, const std::vector<uid_t>& uids) {
-+    if (!mBpfEnabled) return;
-     std::lock_guard guard(mMutex);
-     if (permission == INetd::PERMISSION_UNINSTALLED) {
-         for (uid_t uid : uids) {
-@@ -645,6 +659,11 @@ void TrafficController::dump(int fd, bool verbose) {
- 
-     ScopedIndent indentPreBpfModule(dw);
- 
-+    dw.println("BPF module status: %s", mBpfEnabled ? "enabled" : "disabled");
-+    if (!mBpfEnabled) {
++    if (!bpf::isBpfSupported()) {
++        ALOGW("Kernel < 4.9 lacks eBPF; skipping Clat BPF verification");
++        if (fatal) abort();
 +        return;
 +    }
 +
-     dw.blankline();
-     dw.println("mCookieTagMap status: %s",
-                getMapStatus(mCookieTagMap.getMap(), COOKIE_TAG_MAP_PATH).c_str());
-diff --git a/service/native/include/TrafficController.h b/service/native/include/TrafficController.h
-index c019ce7..30cd613 100644
---- a/service/native/include/TrafficController.h
-+++ b/service/native/include/TrafficController.h
-@@ -21,6 +21,7 @@
+     V("/sys/fs/bpf", S_IFDIR|S_ISVTX|0777, ROOT, ROOT, "fs_bpf", DIR);
+     V("/sys/fs/bpf/net_shared", S_IFDIR|S_ISVTX|0777, ROOT, ROOT, "fs_bpf_net_shared", DIR);
  
- #include "android-base/thread_annotations.h"
- #include "bpf/BpfMap.h"
-+#include "bpf/BpfUtils.h"
- #include "bpf_shared.h"
- #include "netdutils/DumpWriter.h"
- #include "netdutils/NetlinkListener.h"
-@@ -179,6 +180,8 @@ class TrafficController {
- 
-     std::mutex mMutex;
- 
-+    const bool mBpfEnabled = android::bpf::isBpfSupported();
+diff --git a/service/src/com/android/server/BpfNetMaps.java b/service/src/com/android/server/BpfNetMaps.java
+index a7fddd0..23087de 100644
+--- a/service/src/com/android/server/BpfNetMaps.java
++++ b/service/src/com/android/server/BpfNetMaps.java
+@@ -84,6 +84,7 @@ import java.io.FileDescriptor;
+ import java.io.IOException;
+ import java.net.InetAddress;
+ import java.util.Arrays;
++import java.util.Collections;
+ import java.util.List;
+ import java.util.Set;
+ import java.util.StringJoiner;
+@@ -105,6 +106,19 @@ public class BpfNetMaps {
+     private final Dependencies mDeps;
+     // Use legacy netd for releases before T.
+     private static boolean sInitialized = false;
++    private static final boolean sBpfSupported = isKernelBpfSupported();
 +
-     netdutils::Status initMaps() EXCLUDES(mMutex);
++    private static boolean isKernelBpfSupported() {
++        try {
++            final String release = Os.uname().release;
++            final String[] parts = release.split("\\.");
++            final int major = Integer.parseInt(parts[0]);
++            final int minor = Integer.parseInt(parts[1].replaceAll("[^0-9].*", ""));
++            return major > 4 || (major == 4 && minor >= 9);
++        } catch (Exception e) {
++            return false;
++        }
++    }
  
-     // Keep track of uids that have permission UPDATE_DEVICE_STATS so we don't
+     // Lock for sConfigurationMap entry for UID_RULES_CONFIGURATION_KEY.
+     // This entry is not accessed by others.
+@@ -246,6 +260,10 @@ public class BpfNetMaps {
+ 
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     private static void initBpfMaps() {
++        if (!sBpfSupported) {
++            Log.w(TAG, "Kernel < 4.9 lacks eBPF; skipping BpfNetMaps init");
++            return;
++        }
+         if (sConfigurationMap == null) {
+             sConfigurationMap = getConfigurationMap();
+         }
+@@ -455,6 +473,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void addNaughtyApp(final int uid) {
+         throwIfPreT("addNaughtyApp is not available on pre-T devices");
++        if (!sBpfSupported) return;
+ 
+         addRule(uid, PENALTY_BOX_MATCH, "addNaughtyApp");
+     }
+@@ -469,6 +488,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void removeNaughtyApp(final int uid) {
+         throwIfPreT("removeNaughtyApp is not available on pre-T devices");
++        if (!sBpfSupported) return;
+ 
+         removeRule(uid, PENALTY_BOX_MATCH, "removeNaughtyApp");
+     }
+@@ -483,6 +503,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void addNiceApp(final int uid) {
+         throwIfPreT("addNiceApp is not available on pre-T devices");
++        if (!sBpfSupported) return;
+ 
+         addRule(uid, HAPPY_BOX_MATCH, "addNiceApp");
+     }
+@@ -497,6 +518,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void removeNiceApp(final int uid) {
+         throwIfPreT("removeNiceApp is not available on pre-T devices");
++        if (!sBpfSupported) return;
+ 
+         removeRule(uid, HAPPY_BOX_MATCH, "removeNiceApp");
+     }
+@@ -513,6 +535,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void setChildChain(final int childChain, final boolean enable) {
+         throwIfPreT("setChildChain is not available on pre-T devices");
++        if (!sBpfSupported) return;
+ 
+         final long match = getMatchByFirewallChain(childChain);
+         try {
+@@ -565,6 +588,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void replaceUidChain(final int chain, final int[] uids) {
+         throwIfPreT("replaceUidChain is not available on pre-T devices");
++        if (!sBpfSupported) return;
+ 
+         final long match;
+         try {
+@@ -613,6 +637,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void setUidRule(final int childChain, final int uid, final int firewallRule) {
+         throwIfPreT("setUidRule is not available on pre-T devices");
++        if (!sBpfSupported) return;
+ 
+         final long match = getMatchByFirewallChain(childChain);
+         final boolean isAllowList = isFirewallAllowList(childChain);
+@@ -644,6 +669,7 @@ public class BpfNetMaps {
+     }
+ 
+     private Set<Integer> getUidsMatchEnabled(final int childChain) throws ErrnoException {
++        if (!sBpfSupported) return Collections.emptySet();
+         final long match = getMatchByFirewallChain(childChain);
+         Set<Integer> uids = new ArraySet<>();
+         synchronized (sUidOwnerMap) {
+@@ -724,6 +750,7 @@ public class BpfNetMaps {
+             mNetd.firewallAddUidInterfaceRules(ifName, uids);
+             return;
+         }
++        if (!sBpfSupported) return;
+ 
+         // Null ifName is a wildcard to allow apps to receive packets on all interfaces and
+         // ifIndex is set to 0.
+@@ -762,6 +789,7 @@ public class BpfNetMaps {
+             mNetd.firewallRemoveUidInterfaceRules(uids);
+             return;
+         }
++        if (!sBpfSupported) return;
+ 
+         for (final int uid : uids) {
+             try {
+@@ -783,6 +811,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void updateUidLockdownRule(final int uid, final boolean add) {
+         throwIfPreT("updateUidLockdownRule is not available on pre-T devices");
++        if (!sBpfSupported) return;
+ 
+         if (add) {
+             addRule(uid, LOCKDOWN_VPN_MATCH, "updateUidLockdownRule");
+@@ -801,6 +830,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void swapActiveStatsMap() {
+         throwIfPreT("swapActiveStatsMap is not available on pre-T devices");
++        if (!sBpfSupported) return;
+ 
+         try {
+             synchronized (sCurrentStatsMapConfigLock) {
+@@ -841,6 +871,7 @@ public class BpfNetMaps {
+             mNetd.trafficSetNetPermForUids(permissions, uids);
+             return;
+         }
++        if (!sBpfSupported) return;
+ 
+         // Remove the entry if package is uninstalled or uid has only INTERNET permission.
+         if (permissions == PERMISSION_UNINSTALLED || permissions == PERMISSION_INTERNET) {
+@@ -875,6 +906,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void setDataSaverEnabled(boolean enable) {
+         throwIfPreT("setDataSaverEnabled is not available on pre-T devices");
++        if (!sBpfSupported) return;
+ 
+         try {
+             final short config = enable ? DATA_SAVER_ENABLED : DATA_SAVER_DISABLED;
+@@ -894,6 +926,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void setIngressDiscardRule(final InetAddress address, final String iface) {
+         throwIfPreT("setIngressDiscardRule is not available on pre-T devices");
++        if (!sBpfSupported) return;
+         final int ifIndex = mDeps.getIfIndex(iface);
+         if (ifIndex == 0) {
+             Log.e(TAG, "Failed to get if index, skip setting ingress discard rule for " + address
+@@ -917,6 +950,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void removeIngressDiscardRule(final InetAddress address) {
+         throwIfPreT("removeIngressDiscardRule is not available on pre-T devices");
++        if (!sBpfSupported) return;
+         try {
+             sIngressDiscardMap.deleteEntry(new IngressDiscardKey(address));
+         } catch (ErrnoException e) {
+@@ -928,6 +962,7 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     public void setPullAtomCallback(final Context context) {
+         throwIfPreT("setPullAtomCallback is not available on pre-T devices");
++        if (!sBpfSupported) return;
+ 
+         final StatsManager statsManager = context.getSystemService(StatsManager.class);
+         statsManager.setPullAtomCallback(NETWORK_BPF_MAP_INFO, null /* metadata */,
+@@ -1034,6 +1069,10 @@ public class BpfNetMaps {
+         }
+ 
+         pw.println("TrafficController");  // required by CTS testDumpBpfNetMaps
++        if (!sBpfSupported) {
++            pw.println("BPF unsupported (kernel < 4.9)");
++            return;
++        }
+ 
+         pw.println();
+         if (verbose) {
+diff --git a/staticlibs/device/com/android/net/module/util/netlink/RtNetlinkAddressMessage.java b/staticlibs/device/com/android/net/module/util/netlink/RtNetlinkAddressMessage.java
+index 4846df7..62682e2 100644
+--- a/staticlibs/device/com/android/net/module/util/netlink/RtNetlinkAddressMessage.java
++++ b/staticlibs/device/com/android/net/module/util/netlink/RtNetlinkAddressMessage.java
+@@ -130,14 +130,14 @@ public class RtNetlinkAddressMessage extends NetlinkMessage {
+ 
+         // The first 8 bits of flags are in the ifaddrmsg.
+         addrMsg.mFlags = addrMsg.mIfaddrmsg.flags;
+-        // IFA_FLAGS. All the flags are in the IF_FLAGS attribute. This should always be present,
+-        // and will overwrite the flags set above.
++        // IFA_FLAGS. Present on Linux >= 3.14; when present, overwrite the 8-bit flags above.
+         byteBuffer.position(baseOffset);
+         nlAttr = StructNlAttr.findNextAttrOfType(IFA_FLAGS, byteBuffer);
+-        if (nlAttr == null) return null;
+-        final Integer value = nlAttr.getValueAsInteger();
+-        if (value == null) return null;
+-        addrMsg.mFlags = value;
++        if (nlAttr != null) {
++            final Integer value = nlAttr.getValueAsInteger();
++            if (value == null) return null;
++            addrMsg.mFlags = value;
++        }
+ 
+         return addrMsg;
+     }
+diff --git a/staticlibs/native/bpf_headers/include/bpf/BpfMap.h b/staticlibs/native/bpf_headers/include/bpf/BpfMap.h
+index 1037beb..45b282b 100644
+--- a/staticlibs/native/bpf_headers/include/bpf/BpfMap.h
++++ b/staticlibs/native/bpf_headers/include/bpf/BpfMap.h
+@@ -16,6 +16,7 @@
+ 
+ #pragma once
+ 
++#include <errno.h>
+ #include <linux/bpf.h>
+ 
+ #include <android/log.h>
+@@ -73,6 +74,10 @@ class BpfMapRO {
+ 
+   public:
+     explicit BpfMapRO<Key, Value>(const char* pathname) {
++        if (!isBpfSupported()) {
++            errno = EOPNOTSUPP;
++            return;
++        }
+         mMapFd.reset(mapRetrieveRO(pathname));
+         abortOnMismatch(/* writable */ false);
+     }
+@@ -234,6 +239,10 @@ class BpfMap : public BpfMapRO<Key, Value> {
+     BpfMap<Key, Value>() {};
+ 
+     explicit BpfMap<Key, Value>(const char* pathname) {
++        if (!isBpfSupported()) {
++            errno = EOPNOTSUPP;
++            return;
++        }
+         mMapFd.reset(mapRetrieveRW(pathname));
+         abortOnMismatch(/* writable */ true);
+     }
+diff --git a/staticlibs/native/bpf_headers/include/bpf/BpfUtils.h b/staticlibs/native/bpf_headers/include/bpf/BpfUtils.h
+index 9dd5822..4eb5ab7 100644
+--- a/staticlibs/native/bpf_headers/include/bpf/BpfUtils.h
++++ b/staticlibs/native/bpf_headers/include/bpf/BpfUtils.h
+@@ -94,5 +94,9 @@ static inline int setrlimitForTest() {
+     return res;
+ }
+ 
++static inline bool isBpfSupported() {
++    return isAtLeastKernelVersion(4, 9, 0);
++}
++
+ }  // namespace bpf
+ }  // namespace android

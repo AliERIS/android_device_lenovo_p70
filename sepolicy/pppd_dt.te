@@ -30,7 +30,7 @@ allow pppd_dt init:unix_stream_socket connectto;
 allow pppd_dt self:udp_socket { ioctl create };
 allow pppd_dt netd:unix_stream_socket connectto;
 allow pppd_dt ttyACM_device:chr_file { read write ioctl open getattr };
-allow pppd_dt ppp_device:chr_file { read write ioctl open };
+# allow pppd_dt ppp_device:chr_file { read write ioctl open };
 allow pppd_dt system_file:file execute_no_trans;
 allow pppd_dt shell_exec:file { read open execute };
 allow pppd_dt net_radio_prop:property_service set;

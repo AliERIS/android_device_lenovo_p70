@@ -1,8 +1,8 @@
 diff --git a/src/com/android/settings/SettingsPreferenceFragment.java b/src/com/android/settings/SettingsPreferenceFragment.java
-index 8c97f02..a1ea0a6 100644
+index 66397c0..2a2dfeb 100644
 --- a/src/com/android/settings/SettingsPreferenceFragment.java
 +++ b/src/com/android/settings/SettingsPreferenceFragment.java
-@@ -689,7 +689,8 @@ public abstract class SettingsPreferenceFragment extends InstrumentedPreferenceF
+@@ -693,7 +693,8 @@ public abstract class SettingsPreferenceFragment extends InstrumentedPreferenceF
      }
  
      protected boolean hasNextButton() {
@@ -12,11 +12,28 @@ index 8c97f02..a1ea0a6 100644
      }
  
      protected Button getNextButton() {
+diff --git a/src/com/android/settings/applications/ProcStatsPackageEntry.java b/src/com/android/settings/applications/ProcStatsPackageEntry.java
+index 0c4f9be..8ec40f4 100644
+--- a/src/com/android/settings/applications/ProcStatsPackageEntry.java
++++ b/src/com/android/settings/applications/ProcStatsPackageEntry.java
+@@ -105,8 +105,10 @@ public class ProcStatsPackageEntry implements Parcelable {
+             mMaxBgMem += entry.mMaxBgMem;
+             mMaxRunMem += entry.mMaxRunMem;
+         }
+-        mAvgBgMem /= N;
+-        mAvgRunMem /= N;
++        if (N > 0) {
++            mAvgBgMem /= N;
++            mAvgRunMem /= N;
++        }
+     }
+ 
+     public void retrieveUiData(Context context, PackageManager pm) {
 diff --git a/src/com/android/settings/connecteddevice/usb/UsbBackend.java b/src/com/android/settings/connecteddevice/usb/UsbBackend.java
-index a4ca405..d852baa 100644
+index 6e643f4..a532b21 100644
 --- a/src/com/android/settings/connecteddevice/usb/UsbBackend.java
 +++ b/src/com/android/settings/connecteddevice/usb/UsbBackend.java
-@@ -164,7 +164,15 @@ public class UsbBackend {
+@@ -165,7 +165,15 @@ public class UsbBackend {
                  && mPortStatus.isRoleCombinationSupported(POWER_ROLE_SOURCE, DATA_ROLE_HOST);
      }
  
@@ -32,7 +49,7 @@ index a4ca405..d852baa 100644
          return mPort != null && mPortStatus != null
                  && ((!mPortStatus
                  .isRoleCombinationSupported(POWER_ROLE_SINK, DATA_ROLE_HOST)
-@@ -177,6 +185,9 @@ public class UsbBackend {
+@@ -178,6 +186,9 @@ public class UsbBackend {
      }
  
      public boolean isSinglePowerRoleSupported() {
@@ -43,10 +60,10 @@ index a4ca405..d852baa 100644
                  && ((!mPortStatus
                  .isRoleCombinationSupported(POWER_ROLE_SINK, DATA_ROLE_DEVICE)
 diff --git a/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java b/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java
-index 1a1f8ba..76b24e8 100644
+index 16ea602..00c157b 100644
 --- a/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java
 +++ b/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java
-@@ -90,6 +90,17 @@ public class UsbConnectionBroadcastReceiver extends BroadcastReceiver implements
+@@ -93,6 +93,17 @@ public class UsbConnectionBroadcastReceiver extends BroadcastReceiver implements
              mFunctions = functions;
              mDataRole = mUsbBackend.getDataRole();
              mPowerRole = mUsbBackend.getPowerRole();

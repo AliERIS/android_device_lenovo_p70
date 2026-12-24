@@ -34,7 +34,7 @@ allow ppp system_prop:property_service set;
 # Operation : Migration
 # Purpose: for PPPOE Test 
 
-allow ppp ppp_exec:file execute_no_trans;
+# allow ppp ppp_exec:file execute_no_trans;
 
 # Date : WK14.53
 # Operation : check in 

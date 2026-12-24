@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-LOS_ROOT="${1:-los20}"
+LOS_ROOT="${1:-los21}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ ! -d "$LOS_ROOT/.repo" ]]; then
   echo "HATA: '$LOS_ROOT' geçerli bir LineageOS repo kökü değil (.repo bulunamadı)." >&2
-  echo "Kullanım: $0 [los20_yolu] [--reverse]" >&2
+  echo "Kullanım: $0 [los21_yolu] [--reverse]" >&2
   exit 1
 fi
 
@@ -23,7 +23,6 @@ declare -a PATCHES=(
   "external/wpa_supplicant_8:external_wpa_supplicant_8.patch"
   "frameworks/av:frameworks_av.patch"
   "frameworks/base:frameworks_base.patch"
-  "frameworks/libs/net:frameworks_libs_net.patch"
   "frameworks/native:frameworks_native.patch"
   "frameworks/opt/telephony:frameworks_opt_telephony.patch"
   "hardware/interfaces:hardware_interfaces.patch"
@@ -33,6 +32,7 @@ declare -a PATCHES=(
   "packages/apps/Settings:packages_apps_Settings.patch"
   "packages/modules/Bluetooth:packages_modules_Bluetooth.patch"
   "packages/modules/Connectivity:packages_modules_Connectivity.patch"
+  "packages/modules/DnsResolver:packages_modules_DnsResolver.patch"
   "packages/modules/NetworkStack:packages_modules_NetworkStack.patch"
   "packages/modules/adb:packages_modules_adb.patch"
   "platform_testing:platform_testing.patch"
@@ -43,6 +43,7 @@ declare -a PATCHES=(
   "system/media:system_media.patch"
   "system/netd:system_netd.patch"
   "system/security:system_security.patch"
+  "system/sepolicy:system_sepolicy.patch"
   "vendor/lineage:vendor_lineage.patch"
 )
 

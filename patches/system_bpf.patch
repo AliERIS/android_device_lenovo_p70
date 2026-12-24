@@ -1,8 +1,8 @@
 diff --git a/bpfloader/BpfLoader.cpp b/bpfloader/BpfLoader.cpp
-index 5cd80b7..901024b 100644
+index 08fd72d..97a6530 100644
 --- a/bpfloader/BpfLoader.cpp
 +++ b/bpfloader/BpfLoader.cpp
-@@ -178,6 +178,15 @@ int main(int argc, char** argv) {
+@@ -191,6 +191,15 @@ int main(int argc, char** argv) {
      (void)argc;
      android::base::InitLogging(argv, &android::base::KernelLogger);
  

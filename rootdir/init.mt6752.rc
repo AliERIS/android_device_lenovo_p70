@@ -29,6 +29,10 @@ on init
     # Create CIP mount point
     mkdir /custom
 
+    # Ensure system_server can manage cpuacct cgroups for WebView/app zygotes
+    chown system system /dev/acct
+    chmod 0755 /dev/acct
+
     chmod 0666 /dev/kmsg
 
     mkdir /mnt/cd-rom 0000 system system

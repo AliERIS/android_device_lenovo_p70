@@ -31,6 +31,7 @@ BOARD_RECOVERYIMAGE_PARTITION_SIZE := 16777216
 BOARD_PROTECT1IMAGE_PARTITION_SIZE := 10485760
 BOARD_PROTECT2IMAGE_PARTITION_SIZE := 10485760
 BOARD_SYSTEMIMAGE_PARTITION_SIZE := 2147483648
+BOARD_SYSTEMIMAGE_EXTFS_INODE_COUNT := 16384
 BOARD_CACHEIMAGE_PARTITION_SIZE := 444596224
 BOARD_CACHEIMAGE_FILE_SYSTEM_TYPE := ext4
 BOARD_USERDATAIMAGE_PARTITION_SIZE := 12890669056
@@ -51,7 +52,6 @@ TARGET_2ND_ARCH_VARIANT := armv8-a
 TARGET_2ND_CPU_ABI := armeabi-v7a
 TARGET_2ND_CPU_ABI2 := armeabi
 TARGET_2ND_CPU_VARIANT := cortex-a53
-TARGET_USES_64_BIT_BINDER := true
 TARGET_IS_64_BIT := true
 TARGET_BOARD_SUFFIX := _64
 TARGET_CPU_ABI_LIST := arm64-v8a,armeabi-v7a,armeabi
@@ -134,12 +134,12 @@ BOARD_HOSTAPD_PRIVATE_LIB := lib_driver_cmd_mt66xx
 BOARD_WPA_SUPPLICANT_DRIVER := NL80211
 BOARD_WPA_SUPPLICANT_PRIVATE_LIB := lib_driver_cmd_mt66xx
 WIFI_DRIVER_FW_PATH_PARAM := "/dev/wmtWifi"
-WIFI_DRIVER_FW_PATH_STA := STA
-WIFI_DRIVER_FW_PATH_AP := AP
-WIFI_DRIVER_FW_PATH_P2P := P2P
+WIFI_DRIVER_FW_PATH_STA := "STA"
+WIFI_DRIVER_FW_PATH_AP := "AP"
+WIFI_DRIVER_FW_PATH_P2P := "P2P"
 WIFI_DRIVER_STATE_CTRL_PARAM := "/dev/wmtWifi"
-WIFI_DRIVER_STATE_ON := 1
-WIFI_DRIVER_STATE_OFF := 0
+WIFI_DRIVER_STATE_ON := "1"
+WIFI_DRIVER_STATE_OFF := "0"
 
 # Headers & SEPolicy
 TARGET_SPECIFIC_HEADER_PATH := $(LOCAL_PATH)/include
@@ -156,16 +156,29 @@ BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
 BUILD_BROKEN_ENFORCE_SYSPROP_OWNER := true
 BUILD_BROKEN_TREBLE_SYSPROP_NEVERALLOW := true
 
+# Keep /system within 2048 MB eMMC partition with uncompressed APEXes
+DEXPREOPT_DISABLED_MODULES += \
+    Settings \
+    SystemUI \
+    TrebuchetQuickStep \
+    Camera2
+WITH_DEXPREOPT_DEBUG_INFO := false
+DONT_UNCOMPRESS_PRIV_APPS_DEXS := true
+
 # Shims for Oreo/Pie blobs on Android 10
 TARGET_LD_SHIM_LIBS := \
-    /system/lib/libcam.utils.sensorlistener.so|libsensor.so:\
     /system/lib/libcam.utils.sensorlistener.so|libshim_sensor.so:\
-    /system/lib64/libcam.utils.sensorlistener.so|libsensor.so:\
     /system/lib64/libcam.utils.sensorlistener.so|libshim_sensor.so:\
     /system/lib/libcam_utils.so|libutilscallstack.so:\
     /system/lib/libcam_utils.so|libinput.so:\
+    /system/lib/libcam_utils.so|libshim_camera.so:\
     /system/lib64/libcam_utils.so|libutilscallstack.so:\
     /system/lib64/libcam_utils.so|libinput.so:\
+    /system/lib64/libcam_utils.so|libshim_camera.so:\
+    /system/lib/libui_ext.so|libshim_gui.so:\
+    /system/lib64/libui_ext.so|libshim_gui.so:\
+    /system/lib/hw/hwcomposer.mt6752.so|libshim_gui.so:\
+    /system/lib64/hw/hwcomposer.mt6752.so|libshim_gui.so:\
     /system/lib/libmmsdkservice.feature.so|libshim_gui.so:\
     /system/lib64/libmmsdkservice.feature.so|libshim_gui.so:\
     /system/lib/libcam.device1.so|libcam.client.so:\
@@ -176,6 +189,8 @@ TARGET_LD_SHIM_LIBS := \
     /system/lib64/hw/gralloc.mt6752.so|libutilscallstack.so:\
     /system/vendor/lib/egl/libGLES_mali.so|libutilscallstack.so:\
     /system/vendor/lib64/egl/libGLES_mali.so|libutilscallstack.so:\
+    /vendor/lib/egl/libGLES_mali.so|libutilscallstack.so:\
+    /vendor/lib64/egl/libGLES_mali.so|libutilscallstack.so:\
     /system/lib/libaudiocomponentengine.so|libutilscallstack.so:\
     /system/lib64/libaudiocomponentengine.so|libutilscallstack.so:\
     /system/lib/hw/audio.primary.mt6752.so|libaudioclient.so:\

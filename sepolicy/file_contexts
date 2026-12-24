@@ -7,7 +7,7 @@
 #############################
 # Executables
 # Meta/Factory Mode multi_init
-/sbin/multi_init		u:object_r:init_exec:s0
+#/sbin/multi_init		u:object_r:init_exec:s0
 
 
 #############################

@@ -1,8 +1,8 @@
 diff --git a/src/java/com/android/internal/telephony/GsmCdmaPhone.java b/src/java/com/android/internal/telephony/GsmCdmaPhone.java
-index e865f18..45cac66 100644
+index d0f9a21..3e5f8f1 100644
 --- a/src/java/com/android/internal/telephony/GsmCdmaPhone.java
 +++ b/src/java/com/android/internal/telephony/GsmCdmaPhone.java
-@@ -3125,9 +3125,25 @@ public class GsmCdmaPhone extends Phone {
+@@ -3435,9 +3435,25 @@ public class GsmCdmaPhone extends Phone {
                  if (version != null) {
                      int length = version.length();
                      final int MAX_VERSION_LEN = SystemProperties.PROP_VALUE_MAX/2;
