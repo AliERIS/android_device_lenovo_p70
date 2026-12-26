@@ -1316,6 +1316,8 @@ service custom_sn /system/bin/custom_sn
 #    setprop bt_drv.ko 1
 
 on property:sys.boot_completed=1
+    # Keep Mali-T760 powered on while awake so MT6752 idle hard-reset does not drop MMU state
+    write /sys/devices/bus.2/13040000.MALI/power_policy always_on
     # Keep >=4 cores active for Android 11 foreground responsiveness, balance interactive ramp,
     # reduce ZRAM swap pressure, and increase eMMC readahead
     write /proc/hps/num_base_perf_serv 4
