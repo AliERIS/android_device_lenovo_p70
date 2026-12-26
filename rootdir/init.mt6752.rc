@@ -835,6 +835,8 @@ on property:vold.decrypt=trigger_shutdown_framework
 on property:service.nvram_init=Ready
     chown bluetooth system /data/nvram/APCFG/APRDEB/BT_Addr
     chmod 0664 /data/nvram/APCFG/APRDEB/BT_Addr
+    start ccci_fsd
+    start ccci_mdinit
 
 on property:init.svc.console=running
     stop console

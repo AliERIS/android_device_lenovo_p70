@@ -1,8 +1,8 @@
 diff --git a/adb.h b/adb.h
-index da546f6..cdad981 100644
+index 4516d3c..0c03884 100644
 --- a/adb.h
 +++ b/adb.h
-@@ -215,6 +215,7 @@ extern const char* adb_device_banner;
+@@ -209,6 +209,7 @@ extern const char* adb_device_banner;
  #define ABB_ARG_DELIMETER ('\0')
  
  #if !ADB_HOST
@@ -11,10 +11,10 @@ index da546f6..cdad981 100644
  #define USB_FFS_ADB_EP(x) USB_FFS_ADB_PATH #x
  
 diff --git a/daemon/main.cpp b/daemon/main.cpp
-index e2ead88..20c5899 100644
+index 0d8c821..4fe9822 100644
 --- a/daemon/main.cpp
 +++ b/daemon/main.cpp
-@@ -235,7 +235,8 @@ int adbd_main(int server_port) {
+@@ -254,7 +254,8 @@ int adbd_main() {
      bool is_usb = false;
  
  #if defined(__ANDROID__)
@@ -25,7 +25,7 @@ index e2ead88..20c5899 100644
          usb_init();
          is_usb = true;
 diff --git a/daemon/usb.cpp b/daemon/usb.cpp
-index f9e085f..d5d7b91 100644
+index bd881c7..93645ee 100644
 --- a/daemon/usb.cpp
 +++ b/daemon/usb.cpp
 @@ -32,6 +32,7 @@
@@ -36,7 +36,7 @@ index f9e085f..d5d7b91 100644
  #include <future>
  #include <memory>
  #include <mutex>
-@@ -785,6 +786,127 @@ static void usb_ffs_open_thread() {
+@@ -766,6 +767,127 @@ static void usb_ffs_open_thread() {
      }
  }
  
@@ -144,7 +144,7 @@ index f9e085f..d5d7b91 100644
 +            continue;
 +        }
 +
-+        atransport* transport = new atransport();
++        atransport* transport = new atransport(kTransportUsb);
 +        transport->serial = "UsbLegacyAdb";
 +        std::promise<void> destruction_notifier;
 +        std::future<void> future = destruction_notifier.get_future();

@@ -1,8 +1,8 @@
 diff --git a/keystore2/src/utils.rs b/keystore2/src/utils.rs
-index a3fd882..20d4246 100644
+index 35290df..d09173d 100644
 --- a/keystore2/src/utils.rs
 +++ b/keystore2/src/utils.rs
-@@ -53,33 +53,35 @@ use std::iter::IntoIterator;
+@@ -60,33 +60,36 @@ mod tests;
  /// 999912312359559, which is 253402300799000 ms from Jan 1, 1970.
  pub const UNDEFINED_NOT_AFTER: i64 = 253402300799000i64;
  
@@ -44,18 +44,19 @@ index a3fd882..20d4246 100644
  pub fn check_grant_permission(access_vec: KeyPermSet, key: &KeyDescriptor) -> anyhow::Result<()> {
 -    ThreadState::with_calling_sid(|calling_sid| {
 -        permission::check_grant_permission(
+-            ThreadState::get_calling_uid(),
 -            calling_sid
 -                .ok_or_else(Error::sys)
 -                .context(ks_err!("Cannot check permission without calling_sid."))?,
 -            access_vec,
 -            key,
 -        )
--    })
-+    with_calling_sid_or_pidcon(|sid| permission::check_grant_permission(sid, access_vec, key))
++    with_calling_sid_or_pidcon(|sid| {
++        permission::check_grant_permission(ThreadState::get_calling_uid(), sid, access_vec, key)
+     })
  }
  
- /// This function uses its namesake in the permission module and in
-@@ -90,12 +92,10 @@ pub fn check_key_permission(
+@@ -98,12 +101,10 @@ pub fn check_key_permission(
      key: &KeyDescriptor,
      access_vector: &Option<KeyPermSet>,
  ) -> anyhow::Result<()> {

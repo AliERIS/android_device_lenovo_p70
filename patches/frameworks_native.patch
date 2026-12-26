@@ -1,8 +1,8 @@
 diff --git a/libs/binder/Parcel.cpp b/libs/binder/Parcel.cpp
-index 59eb728..c29d8d2 100644
+index 7c1646a..6c43406 100644
 --- a/libs/binder/Parcel.cpp
 +++ b/libs/binder/Parcel.cpp
-@@ -100,11 +100,11 @@ using namespace android::binder::impl;
+@@ -101,11 +101,11 @@ using namespace android::binder::impl;
  using binder::borrowed_fd;
  using binder::unique_fd;
  
@@ -17,7 +17,7 @@ index 59eb728..c29d8d2 100644
  #endif
  
  static std::atomic<size_t> gParcelGlobalAllocCount;
-@@ -3309,8 +3309,10 @@ void Parcel::scanForFds() const {
+@@ -3337,8 +3337,10 @@ void Parcel::scanForFds() const {
      if (kernelFields == nullptr) {
          return;
      }
@@ -30,10 +30,10 @@ index 59eb728..c29d8d2 100644
  }
  
 diff --git a/libs/binder/include/binder/Parcel.h b/libs/binder/include/binder/Parcel.h
-index 5a1c393..a4dcc2d 100644
+index 0c7366e..19d8a91 100644
 --- a/libs/binder/include/binder/Parcel.h
 +++ b/libs/binder/include/binder/Parcel.h
-@@ -1291,18 +1291,22 @@ private:
+@@ -1329,18 +1329,22 @@ private:
  
      // Fields only needed when parcelling for "kernel Binder".
      struct KernelFields {
@@ -63,7 +63,7 @@ index 5a1c393..a4dcc2d 100644
      };
      // Fields only needed when parcelling for RPC Binder.
      struct RpcFields {
-@@ -1351,8 +1355,6 @@ private:
+@@ -1389,8 +1393,6 @@ private:
  
      release_func        mOwner;
  
@@ -71,12 +71,12 @@ index 5a1c393..a4dcc2d 100644
 -
      class Blob {
      public:
-         Blob();
+         LIBBINDER_EXPORTED Blob();
 diff --git a/libs/gui/BufferItemConsumer.cpp b/libs/gui/BufferItemConsumer.cpp
-index e6331e7..73d2f0f 100644
+index 8566419..58be187 100644
 --- a/libs/gui/BufferItemConsumer.cpp
 +++ b/libs/gui/BufferItemConsumer.cpp
-@@ -47,6 +47,18 @@ BufferItemConsumer::BufferItemConsumer(
+@@ -69,6 +69,18 @@ void BufferItemConsumer::initialize(uint64_t consumerUsage, int bufferCount) {
      }
  }
  
@@ -111,10 +111,10 @@ index b0f6e69..8804780 100644
 +
  }; // namespace android
 diff --git a/libs/gui/SurfaceComposerClient.cpp b/libs/gui/SurfaceComposerClient.cpp
-index 613e8e8..72d787b 100644
+index be88b11..947450a 100644
 --- a/libs/gui/SurfaceComposerClient.cpp
 +++ b/libs/gui/SurfaceComposerClient.cpp
-@@ -1315,6 +1315,12 @@ sp<IBinder> SurfaceComposerClient::getPhysicalDisplayToken(PhysicalDisplayId dis
+@@ -1453,6 +1453,12 @@ sp<IBinder> SurfaceComposerClient::getPhysicalDisplayToken(PhysicalDisplayId dis
      return status.isOk() ? display : nullptr;
  }
  
@@ -128,21 +128,22 @@ index 613e8e8..72d787b 100644
          pid_t pid) {
      std::optional<gui::StalledTransactionInfo> result;
 diff --git a/libs/gui/include/gui/BufferItemConsumer.h b/libs/gui/include/gui/BufferItemConsumer.h
-index a905610..e633128 100644
+index 6810eda..508ae2a 100644
 --- a/libs/gui/include/gui/BufferItemConsumer.h
 +++ b/libs/gui/include/gui/BufferItemConsumer.h
-@@ -54,6 +54,11 @@ class BufferItemConsumer: public ConsumerBase
-     BufferItemConsumer(const sp<IGraphicBufferConsumer>& consumer,
-             uint64_t consumerUsage, int bufferCount = DEFAULT_MAX_BUFFERS,
+@@ -65,6 +65,12 @@ class BufferItemConsumer: public ConsumerBase
              bool controlledByApp = false);
+ #endif // COM_ANDROID_GRAPHICS_LIBGUI_FLAGS(WB_CONSUMER_BASE_OWNS_BQ)
+ 
 +    BufferItemConsumer(const sp<IGraphicBufferConsumer>& consumer,
 +            uint32_t consumerUsage, int bufferCount,
 +            bool controlledByApp);
 +
 +    void setName(const String8& name);
- 
++
      ~BufferItemConsumer() override;
  
+     // setBufferFreedListener sets the listener object that will be notified
 diff --git a/libs/gui/include/gui/BufferQueue.h b/libs/gui/include/gui/BufferQueue.h
 index 0948c4d..425425e 100644
 --- a/libs/gui/include/gui/BufferQueue.h
@@ -168,31 +169,31 @@ index 0948c4d..425425e 100644
  };
  
 diff --git a/libs/gui/include/gui/SurfaceComposerClient.h b/libs/gui/include/gui/SurfaceComposerClient.h
-index 2888826..4b97692 100644
+index 0ce0c0a..6931970 100644
 --- a/libs/gui/include/gui/SurfaceComposerClient.h
 +++ b/libs/gui/include/gui/SurfaceComposerClient.h
-@@ -386,6 +386,7 @@ public:
+@@ -402,6 +402,7 @@ public:
+     static std::vector<PhysicalDisplayId> getPhysicalDisplayIds();
  
-     //! Get token for a physical display given its stable ID
      static sp<IBinder> getPhysicalDisplayToken(PhysicalDisplayId displayId);
 +    static sp<IBinder> getBuiltInDisplay(int32_t id);
  
      // Returns StalledTransactionInfo if a transaction from the provided pid has not been applied
      // due to an unsignaled fence.
-diff --git a/libs/renderengine/skia/SkiaRenderEngine.cpp b/libs/renderengine/skia/SkiaRenderEngine.cpp
-index 0a670dc..364c463 100644
---- a/libs/renderengine/skia/SkiaRenderEngine.cpp
-+++ b/libs/renderengine/skia/SkiaRenderEngine.cpp
-@@ -380,7 +380,8 @@ void SkiaRenderEngine::ensureGrContextsCreated() {
-     }
- 
+diff --git a/libs/renderengine/skia/compat/GaneshGpuContext.cpp b/libs/renderengine/skia/compat/GaneshGpuContext.cpp
+index 931f843..0701f73 100644
+--- a/libs/renderengine/skia/compat/GaneshGpuContext.cpp
++++ b/libs/renderengine/skia/compat/GaneshGpuContext.cpp
+@@ -40,7 +40,8 @@ namespace android::renderengine::skia {
+ namespace {
+ static GrContextOptions ganeshOptions(GrContextOptions::PersistentCache& skSLCacheMonitor) {
      GrContextOptions options;
 -    options.fDisableDriverCorrectnessWorkarounds = true;
 +    options.fDisableDriverCorrectnessWorkarounds = false;
 +    options.fPreferExternalImagesOverES3 = true;
      options.fDisableDistanceFieldPaths = true;
      options.fReducedShaderVariations = true;
-     options.fPersistentCache = &mSkSLCacheMonitor;
+     options.fPersistentCache = &skSLCacheMonitor;
 diff --git a/libs/ui/Fence.cpp b/libs/ui/Fence.cpp
 index 4be0a3a..70286e7 100644
 --- a/libs/ui/Fence.cpp
@@ -207,7 +208,7 @@ index 4be0a3a..70286e7 100644
      ATRACE_CALL();
      if (mFenceFd == -1) {
 diff --git a/libs/ui/GraphicBuffer.cpp b/libs/ui/GraphicBuffer.cpp
-index ffb6cdb..e245a09 100644
+index b0c6e44..b2cd5ba 100644
 --- a/libs/ui/GraphicBuffer.cpp
 +++ b/libs/ui/GraphicBuffer.cpp
 @@ -107,12 +107,39 @@ GraphicBuffer::GraphicBuffer()
@@ -569,7 +570,7 @@ index e01309b..a461305 100644
  
  Rect const* Region::getArray(size_t* count) const {
 diff --git a/libs/ui/include/ui/Fence.h b/libs/ui/include/ui/Fence.h
-index 9aae145..2069676 100644
+index a75ba37..0710ec6 100644
 --- a/libs/ui/include/ui/Fence.h
 +++ b/libs/ui/include/ui/Fence.h
 @@ -148,7 +148,7 @@ public:
@@ -582,7 +583,7 @@ index 9aae145..2069676 100644
      // Allow mocking for unit testing
      friend class mock::MockFence;
 diff --git a/libs/ui/include/ui/GraphicBuffer.h b/libs/ui/include/ui/GraphicBuffer.h
-index 652d8ba..fa89eb2 100644
+index 936bf8f..f5e4018 100644
 --- a/libs/ui/include/ui/GraphicBuffer.h
 +++ b/libs/ui/include/ui/GraphicBuffer.h
 @@ -153,7 +153,13 @@ public:
@@ -611,7 +612,7 @@ index 652d8ba..fa89eb2 100644
      status_t lock(uint32_t inUsage, const Rect& rect, void** vaddr,
                    int32_t* outBytesPerPixel = nullptr, int32_t* outBytesPerStride = nullptr);
 diff --git a/libs/ui/include/ui/Region.h b/libs/ui/include/ui/Region.h
-index 927c334..75f46d9 100644
+index d1b38f3..c0ee26f 100644
 --- a/libs/ui/include/ui/Region.h
 +++ b/libs/ui/include/ui/Region.h
 @@ -21,14 +21,14 @@
@@ -641,26 +642,26 @@ index 927c334..75f46d9 100644
  
  
 diff --git a/services/gpuservice/gpuwork/GpuWork.cpp b/services/gpuservice/gpuwork/GpuWork.cpp
-index fd70323..1a7754c 100644
+index 7628745..19d827a 100644
 --- a/services/gpuservice/gpuwork/GpuWork.cpp
 +++ b/services/gpuservice/gpuwork/GpuWork.cpp
 @@ -118,6 +118,11 @@ GpuWork::~GpuWork() {
  }
  
  void GpuWork::initialize() {
-+    if (access("/sys/fs/bpf/map_gpu_work_gpu_work_map", F_OK) != 0) {
++    if (access("/sys/fs/bpf/map_gpuWork_gpu_work_map", F_OK) != 0) {
 +        ALOGI("BPF gpu_work map not present, skipping GpuWork initialization");
 +        return;
 +    }
 +
-     // Make sure BPF programs are loaded.
-     bpf::waitForProgsLoaded();
+     // Workaround b/347947040 by allowing time for statsd / bpf setup.
+     std::this_thread::sleep_for(std::chrono::seconds(30));
  
 diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
-index e772214..fded596 100644
+index 5947a43..e2ef62e 100644
 --- a/services/surfaceflinger/SurfaceFlinger.cpp
 +++ b/services/surfaceflinger/SurfaceFlinger.cpp
-@@ -8138,11 +8138,11 @@ void SurfaceFlinger::captureScreenCommon(RenderAreaFuture renderAreaFuture,
+@@ -7438,11 +7438,11 @@ void SurfaceFlinger::captureScreenCommon(RenderAreaBuilderVariant renderAreaBuil
                                               static_cast<android_pixel_format>(reqPixelFormat),
                                               1 /* layerCount */, usage, "screenshot");
  

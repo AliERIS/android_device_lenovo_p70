@@ -39,3 +39,6 @@ TARGET_BOOT_ANIMATION_RES := 720
 
 # Disable APEX compression for Linux 3.10 dm-verity compatibility
 PRODUCT_COMPRESSED_APEX := false
+
+# Keep /system within 2048 MB eMMC partition by preopting only the ART boot image
+WITH_DEXPREOPT_ART_BOOT_IMG_ONLY := true

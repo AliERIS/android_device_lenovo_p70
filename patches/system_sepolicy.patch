@@ -1,8 +1,8 @@
 diff --git a/build/soong/policy.go b/build/soong/policy.go
-index cbcc57a..4e8de6a 100644
+index 8bdf01b..7d681c5 100644
 --- a/build/soong/policy.go
 +++ b/build/soong/policy.go
-@@ -173,7 +173,7 @@ func (c *policyConf) sepolicySplit(ctx android.ModuleContext) string {
+@@ -177,7 +177,7 @@ func (c *policyConf) sepolicySplit(ctx android.ModuleContext) string {
  	if c.cts() {
  		return "cts"
  	}
@@ -11,7 +11,7 @@ index cbcc57a..4e8de6a 100644
  		return "false"
  	}
  	return strconv.FormatBool(true)
-@@ -183,7 +183,7 @@ func (c *policyConf) compatibleProperty(ctx android.ModuleContext) string {
+@@ -187,7 +187,7 @@ func (c *policyConf) compatibleProperty(ctx android.ModuleContext) string {
  	if c.cts() {
  		return "cts"
  	}

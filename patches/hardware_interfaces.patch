@@ -441,6 +441,146 @@ index 3702171..d84cf94 100644
      // Add retire and release fences
      for (size_t hwc1Id = 0; hwc1Id < mHwc1Contents.size(); ++hwc1Id) {
          if (mHwc1Contents[hwc1Id] == nullptr) {
+diff --git a/health/utils/libhealth2impl/BinderHealth.cpp b/health/utils/libhealth2impl/BinderHealth.cpp
+index 8ec8962..c54f525 100644
+--- a/health/utils/libhealth2impl/BinderHealth.cpp
++++ b/health/utils/libhealth2impl/BinderHealth.cpp
+@@ -19,13 +19,13 @@
+ #include <android-base/logging.h>
+ #include <hidl/HidlTransportSupport.h>
+ #include <hwbinder/IPCThreadState.h>
++#include <hwbinder/ProcessState.h>
+ 
+ #include <health2impl/Callback.h>
+ #include <health2impl/Health.h>
+ 
+-using android::hardware::handleTransportPoll;
+-using android::hardware::IPCThreadState;
+-using android::hardware::setupTransportPolling;
++using android::hardware::configureRpcThreadpool;
++using android::hardware::ProcessState;
+ 
+ using android::hardware::health::V2_0::Result;
+ 
+@@ -149,9 +149,7 @@ void BinderHealth::serviceDied(uint64_t /* cookie */, const wp<IBase>& who) {
+ }
+ 
+ void BinderHealth::BinderEvent(uint32_t /*epevents*/) {
+-    if (binder_fd_ >= 0) {
+-        handleTransportPoll(binder_fd_);
+-    }
++    (void)binder_fd_;
+ }
+ 
+ void BinderHealth::Init(struct healthd_config* config) {
+@@ -160,25 +158,19 @@ void BinderHealth::Init(struct healthd_config* config) {
+ 
+     LOG(INFO) << instance_name() << " instance initializing with healthd_config...";
+ 
+-    binder_fd_ = setupTransportPolling();
+-
+-    if (binder_fd_ >= 0) {
+-        auto binder_event = [](auto* health_loop, uint32_t epevents) {
+-            static_cast<BinderHealth*>(health_loop)->BinderEvent(epevents);
+-        };
+-        if (RegisterEvent(binder_fd_, binder_event, EVENT_NO_WAKEUP_FD) != 0) {
+-            PLOG(ERROR) << instance_name() << " instance: Register for binder events failed";
+-        }
+-    }
++    // Run HIDL transactions on a dedicated hwbinder thread rather than epoll
++    // polling, avoiding binder_poll wakeup stalls on legacy 3.10 kernels.
++    configureRpcThreadpool(1, false /* callerWillJoin */);
+ 
+     CHECK_EQ(registerAsService(instance_name()), android::OK)
+             << instance_name() << ": Failed to register HAL";
+ 
++    ProcessState::self()->startThreadPool();
++
+     LOG(INFO) << instance_name() << ": Hal init done";
+ }
+ 
+ int BinderHealth::PrepareToWait(void) {
+-    IPCThreadState::self()->flushCommands();
+     return HalHealthLoop::PrepareToWait();
+ }
+ 
+diff --git a/health/utils/libhealth2impl/Health.cpp b/health/utils/libhealth2impl/Health.cpp
+index 035b36f..99eb238 100644
+--- a/health/utils/libhealth2impl/Health.cpp
++++ b/health/utils/libhealth2impl/Health.cpp
+@@ -125,26 +125,32 @@ static Return<void> GetProperty(BatteryMonitor* monitor, int id, T defaultValue,
+ }
+ 
+ Return<void> Health::getChargeCounter(getChargeCounter_cb _hidl_cb) {
++    std::lock_guard<std::mutex> lock(battery_lock_);
+     return GetProperty<int32_t>(&battery_monitor_, BATTERY_PROP_CHARGE_COUNTER, 0, _hidl_cb);
+ }
+ 
+ Return<void> Health::getCurrentNow(getCurrentNow_cb _hidl_cb) {
++    std::lock_guard<std::mutex> lock(battery_lock_);
+     return GetProperty<int32_t>(&battery_monitor_, BATTERY_PROP_CURRENT_NOW, 0, _hidl_cb);
+ }
+ 
+ Return<void> Health::getCurrentAverage(getCurrentAverage_cb _hidl_cb) {
++    std::lock_guard<std::mutex> lock(battery_lock_);
+     return GetProperty<int32_t>(&battery_monitor_, BATTERY_PROP_CURRENT_AVG, 0, _hidl_cb);
+ }
+ 
+ Return<void> Health::getCapacity(getCapacity_cb _hidl_cb) {
++    std::lock_guard<std::mutex> lock(battery_lock_);
+     return GetProperty<int32_t>(&battery_monitor_, BATTERY_PROP_CAPACITY, 0, _hidl_cb);
+ }
+ 
+ Return<void> Health::getEnergyCounter(getEnergyCounter_cb _hidl_cb) {
++    std::lock_guard<std::mutex> lock(battery_lock_);
+     return GetProperty<int64_t>(&battery_monitor_, BATTERY_PROP_ENERGY_COUNTER, 0, _hidl_cb);
+ }
+ 
+ Return<void> Health::getChargeStatus(getChargeStatus_cb _hidl_cb) {
++    std::lock_guard<std::mutex> lock(battery_lock_);
+     return GetProperty(&battery_monitor_, BATTERY_PROP_BATTERY_STATUS, BatteryStatus::UNKNOWN,
+                        _hidl_cb);
+ }
+@@ -177,9 +183,12 @@ Return<void> Health::getHealthInfo(getHealthInfo_cb _hidl_cb) {
+ }
+ 
+ Return<void> Health::getHealthInfo_2_1(getHealthInfo_2_1_cb _hidl_cb) {
+-    battery_monitor_.updateValues();
+-
+-    HealthInfo health_info = battery_monitor_.getHealthInfo_2_1();
++    HealthInfo health_info;
++    {
++        std::lock_guard<std::mutex> lock(battery_lock_);
++        battery_monitor_.updateValues();
++        health_info = battery_monitor_.getHealthInfo_2_1();
++    }
+ 
+     // Fill in storage infos; these aren't retrieved by BatteryMonitor.
+     GetHealthInfoField(this, &Health::getStorageInfo, &health_info.legacy.storageInfos);
+@@ -198,7 +207,10 @@ Return<void> Health::debug(const hidl_handle& handle, const hidl_vec<hidl_string
+     }
+ 
+     int fd = handle->data[0];
+-    battery_monitor_.dumpState(fd);
++    {
++        std::lock_guard<std::mutex> lock(battery_lock_);
++        battery_monitor_.dumpState(fd);
++    }
+     getHealthInfo_2_1([fd](auto res, const auto& info) {
+         android::base::WriteStringToFd("\ngetHealthInfo -> ", fd);
+         if (res == Result::SUCCESS) {
+diff --git a/health/utils/libhealth2impl/include/health2impl/Health.h b/health/utils/libhealth2impl/include/health2impl/Health.h
+index 853b0cd..d4c91a5 100644
+--- a/health/utils/libhealth2impl/include/health2impl/Health.h
++++ b/health/utils/libhealth2impl/include/health2impl/Health.h
+@@ -77,6 +77,7 @@ class Health : public IHealth {
+     bool unregisterCallbackInternal(const sp<IBase>& callback);
+ 
+     BatteryMonitor battery_monitor_;
++    mutable std::mutex battery_lock_;
+     std::unique_ptr<healthd_config> healthd_config_;
+ 
+     std::mutex callbacks_lock_;
 diff --git a/sensors/1.0/default/Sensors.cpp b/sensors/1.0/default/Sensors.cpp
 index 1100dd6..c41a744 100644
 --- a/sensors/1.0/default/Sensors.cpp

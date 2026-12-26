@@ -1,12 +1,13 @@
 diff --git a/jni/fmr/Android.bp b/jni/fmr/Android.bp
-index f2bfe0a..974bdf7 100644
+index 07bb401..be00b13 100644
 --- a/jni/fmr/Android.bp
 +++ b/jni/fmr/Android.bp
-@@ -19,6 +19,7 @@ soong_namespace {
- 
+@@ -17,7 +17,7 @@
  cc_library_shared {
      name: "libfmjni",
-+    cflags: ["-Wno-error"],
  
-     srcs: [
-         "fmr_core.cpp",
+-    cflags: select(soong_config_variable("libfmjni", "no_fm_firmware"), {
++    cflags: ["-Wno-error"] + select(soong_config_variable("libfmjni", "no_fm_firmware"), {
+         true: ["-DQCOM_NO_FM_FIRMWARE"],
+         default: [],
+     }),

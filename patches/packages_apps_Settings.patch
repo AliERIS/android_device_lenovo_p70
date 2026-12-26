@@ -1,8 +1,8 @@
 diff --git a/src/com/android/settings/SettingsPreferenceFragment.java b/src/com/android/settings/SettingsPreferenceFragment.java
-index 66397c0..2a2dfeb 100644
+index 363d601..3236676 100644
 --- a/src/com/android/settings/SettingsPreferenceFragment.java
 +++ b/src/com/android/settings/SettingsPreferenceFragment.java
-@@ -693,7 +693,8 @@ public abstract class SettingsPreferenceFragment extends InstrumentedPreferenceF
+@@ -729,7 +729,8 @@ public abstract class SettingsPreferenceFragment extends InstrumentedPreferenceF
      }
  
      protected boolean hasNextButton() {
@@ -81,3 +81,21 @@ index 16ea602..00c157b 100644
          } else if (UsbManager.ACTION_USB_PORT_CHANGED.equals(intent.getAction())) {
              UsbPortStatus portStatus = intent.getExtras()
                      .getParcelable(UsbManager.EXTRA_PORT_STATUS);
+diff --git a/src/com/android/settings/network/NetworkProviderSettings.java b/src/com/android/settings/network/NetworkProviderSettings.java
+index 2aa6726..fe2d5e6 100644
+--- a/src/com/android/settings/network/NetworkProviderSettings.java
++++ b/src/com/android/settings/network/NetworkProviderSettings.java
+@@ -1580,7 +1580,12 @@ public class NetworkProviderSettings extends RestrictedDashboardFragment
+     }
+ 
+     boolean getDataEnabled() {
+-        return getContext().getSystemService(TelephonyManager.class).getDataEnabled(mSubId);
++        final Context context = getContext();
++        if (context == null) {
++            return false;
++        }
++        final TelephonyManager tm = context.getSystemService(TelephonyManager.class);
++        return tm != null && tm.getDataEnabled(mSubId);
+     }
+ 
+     /**

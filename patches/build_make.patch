@@ -1,8 +1,8 @@
 diff --git a/core/binary.mk b/core/binary.mk
-index 511452c..4b567a5 100644
+index d24df5f..fad877f 100644
 --- a/core/binary.mk
 +++ b/core/binary.mk
-@@ -1328,6 +1328,9 @@ else ifeq ($(call module-in-vendor-or-product),true)
+@@ -1360,6 +1360,9 @@ else ifeq ($(call module-in-vendor-or-product),true)
          my_link_type := native:vendor
          my_warn_types :=
          my_allowed_types := native:vendor native:vndk native:platform_vndk
@@ -12,7 +12,7 @@ index 511452c..4b567a5 100644
      endif
  else ifneq ($(filter $(TARGET_RECOVERY_OUT)/%,$(call get_non_asan_path,$(LOCAL_MODULE_PATH))),)
  my_link_type := native:recovery
-@@ -1649,7 +1652,7 @@ ifeq ($(my_use_clang_lld),true)
+@@ -1670,7 +1673,7 @@ ifeq ($(my_use_clang_lld),true)
      my_target_global_ldflags += -Wl,--pack-dyn-relocs=none
    endif
  else
@@ -20,4 +20,4 @@ index 511452c..4b567a5 100644
 +  my_target_global_ldflags := $(filter-out -Wl$(comma)-z$(comma)separate-code,$($(LOCAL_2ND_ARCH_VAR_PREFIX)CLANG_$(my_prefix)GLOBAL_LDFLAGS)) -fuse-ld=gold
  endif # my_use_clang_lld
  
- my_target_triple := $($(LOCAL_2ND_ARCH_VAR_PREFIX)CLANG_$(my_prefix)TRIPLE)
+ ifeq ($(call module-in-vendor-or-product),true)

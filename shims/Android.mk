@@ -56,3 +56,11 @@ LOCAL_MODULE := libshim_mnl
 LOCAL_MODULE_TAGS := optional
 LOCAL_MULTILIB := 32
 include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_SRC_FILES := libshim_logwrap.cpp
+LOCAL_SHARED_LIBRARIES := liblogwrap
+LOCAL_MODULE := libshim_logwrap
+LOCAL_MODULE_TAGS := optional
+LOCAL_MULTILIB := both
+include $(BUILD_SHARED_LIBRARY)

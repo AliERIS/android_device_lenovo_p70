@@ -97,6 +97,7 @@ BOARD_USES_MTK_HARDWARE := true
 BOARD_USES_LEGACY_MTK_AV_BLOB := true
 USE_CAMERA_STUB := true
 BOARD_PROVIDES_LIBRIL := true
+$(call soong_config_set_bool,ril,provides_libril,true)
 ENABLE_VENDOR_RIL_SERVICE := true
 BOARD_USE_SOFT_GATEKEEPER := true
 TARGET_SPECIFIC_CAMERA_PARAMETER_LIBRARY := libcamera_parameters_mtk
@@ -148,6 +149,7 @@ BOARD_SEPOLICY_DIRS += \
     device/lenovo/p70/sepolicy
 
 # Non-Treble legacy vendor layout
+MALLOC_LOW_MEMORY := true
 PRODUCT_FULL_TREBLE_OVERRIDE := false
 TARGET_USES_LEGACY_ADB_INTERFACE := true
 OVERRIDE_TARGET_FLATTEN_APEX := true
@@ -164,6 +166,9 @@ DEXPREOPT_DISABLED_MODULES += \
     Camera2
 WITH_DEXPREOPT_DEBUG_INFO := false
 DONT_UNCOMPRESS_PRIV_APPS_DEXS := true
+
+# Legacy non-A/B partition layout
+AB_OTA_UPDATER := false
 
 # Shims for Oreo/Pie blobs on Android 10
 TARGET_LD_SHIM_LIBS := \
@@ -191,6 +196,7 @@ TARGET_LD_SHIM_LIBS := \
     /system/vendor/lib64/egl/libGLES_mali.so|libutilscallstack.so:\
     /vendor/lib/egl/libGLES_mali.so|libutilscallstack.so:\
     /vendor/lib64/egl/libGLES_mali.so|libutilscallstack.so:\
+    /system/bin/md_ctrl|libshim_logwrap.so:\
     /system/lib/libaudiocomponentengine.so|libutilscallstack.so:\
     /system/lib64/libaudiocomponentengine.so|libutilscallstack.so:\
     /system/lib/hw/audio.primary.mt6752.so|libaudioclient.so:\

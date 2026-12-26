@@ -1,3 +1,6 @@
+on early-init
+    setprop sys.usb.vid 17EF
+
 on boot
 #lenovo-sw yexh1 change some definitions
     setprop sys.usb.vid 17EF

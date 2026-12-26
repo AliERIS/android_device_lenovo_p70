@@ -1,8 +1,82 @@
+diff --git a/src/java/com/android/internal/telephony/CallTracker.java b/src/java/com/android/internal/telephony/CallTracker.java
+index 5e617f9..79b6ed8 100644
+--- a/src/java/com/android/internal/telephony/CallTracker.java
++++ b/src/java/com/android/internal/telephony/CallTracker.java
+@@ -101,8 +101,8 @@ public abstract class CallTracker extends Handler {
+     pollCallsAfterDelay() {
+         if (mFeatureFlags.preventInvocationRepeatOfRilCallWhenDeviceDoesNotSupportVoice()) {
+             if (!mCi.getHalVersion(TelephonyManager.HAL_SERVICE_VOICE)
+-                    .greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
+-                log("Skip polling because HAL_SERVICE_VOICE < RADIO_HAL_VERSION_1.4");
++                    .greaterOrEqual(RIL.RADIO_HAL_VERSION_1_0)) {
++                log("Skip polling because HAL_SERVICE_VOICE < RADIO_HAL_VERSION_1.0");
+                 return;
+             }
+         }
+diff --git a/src/java/com/android/internal/telephony/CellularNetworkService.java b/src/java/com/android/internal/telephony/CellularNetworkService.java
+index bff1d41..48cd8e2 100644
+--- a/src/java/com/android/internal/telephony/CellularNetworkService.java
++++ b/src/java/com/android/internal/telephony/CellularNetworkService.java
+@@ -286,6 +286,27 @@ public class CellularNetworkService extends NetworkService {
+             } else if (result instanceof android.hardware.radio.V1_5.RegStateResult) {
+                 return getNetworkRegistrationInfo(domain, transportType,
+                         (android.hardware.radio.V1_5.RegStateResult) result);
++            } else if (result instanceof android.hardware.radio.V1_0.VoiceRegStateResult) {
++                android.hardware.radio.V1_0.VoiceRegStateResult voiceRegState =
++                        (android.hardware.radio.V1_0.VoiceRegStateResult) result;
++                int regState = getRegStateFromHalRegState(voiceRegState.regState);
++                int networkType = ServiceState.rilRadioTechnologyToNetworkType(voiceRegState.rat);
++                int reasonForDenial = voiceRegState.reasonForDenial;
++                boolean emergencyOnly = isEmergencyOnly(voiceRegState.regState);
++                boolean cssSupported = voiceRegState.cssSupported;
++                int roamingIndicator = voiceRegState.roamingIndicator;
++                int systemIsInPrl = voiceRegState.systemIsInPrl;
++                int defaultRoamingIndicator = voiceRegState.defaultRoamingIndicator;
++                List<Integer> availableServices = getAvailableServices(
++                        regState, domain, emergencyOnly);
++                CellIdentity cellIdentity =
++                        RILUtils.convertHalCellIdentity(voiceRegState.cellIdentity);
++                final String rplmn = getPlmnFromCellIdentity(cellIdentity);
++
++                return new NetworkRegistrationInfo(domain, transportType, regState,
++                        networkType, reasonForDenial, emergencyOnly, availableServices,
++                        cellIdentity, rplmn, cssSupported, roamingIndicator, systemIsInPrl,
++                        defaultRoamingIndicator);
+             } else if (result instanceof android.hardware.radio.V1_2.VoiceRegStateResult) {
+                 android.hardware.radio.V1_2.VoiceRegStateResult voiceRegState =
+                         (android.hardware.radio.V1_2.VoiceRegStateResult) result;
+@@ -325,6 +346,26 @@ public class CellularNetworkService extends NetworkService {
+             } else if (result instanceof android.hardware.radio.V1_5.RegStateResult) {
+                 return getNetworkRegistrationInfo(domain, transportType,
+                         (android.hardware.radio.V1_5.RegStateResult) result);
++            } else if (result instanceof android.hardware.radio.V1_0.DataRegStateResult) {
++                android.hardware.radio.V1_0.DataRegStateResult dataRegState =
++                        (android.hardware.radio.V1_0.DataRegStateResult) result;
++                LteVopsSupportInfo lteVopsSupportInfo = new LteVopsSupportInfo(
++                        LteVopsSupportInfo.LTE_STATUS_NOT_AVAILABLE,
++                        LteVopsSupportInfo.LTE_STATUS_NOT_AVAILABLE);
++                int regState = getRegStateFromHalRegState(dataRegState.regState);
++                int networkType =
++                        ServiceState.rilRadioTechnologyToNetworkType(dataRegState.rat);
++                int reasonForDenial = dataRegState.reasonDataDenied;
++                boolean emergencyOnly = isEmergencyOnly(dataRegState.regState);
++                int maxDataCalls = dataRegState.maxDataCalls;
++                CellIdentity cellIdentity =
++                        RILUtils.convertHalCellIdentity(dataRegState.cellIdentity);
++                String rplmn = getPlmnFromCellIdentity(cellIdentity);
++                List<Integer> availableServices = getAvailableServices(
++                        regState, domain, emergencyOnly);
++                return new NetworkRegistrationInfo(domain, transportType, regState, networkType,
++                        reasonForDenial, emergencyOnly, availableServices, cellIdentity, rplmn,
++                        maxDataCalls, false, false, false, lteVopsSupportInfo);
+             } else if (result instanceof android.hardware.radio.V1_4.DataRegStateResult) {
+                 android.hardware.radio.V1_4.DataRegStateResult dataRegState =
+                         (android.hardware.radio.V1_4.DataRegStateResult) result;
 diff --git a/src/java/com/android/internal/telephony/GsmCdmaPhone.java b/src/java/com/android/internal/telephony/GsmCdmaPhone.java
-index d0f9a21..3e5f8f1 100644
+index 473a082..1a757a3 100644
 --- a/src/java/com/android/internal/telephony/GsmCdmaPhone.java
 +++ b/src/java/com/android/internal/telephony/GsmCdmaPhone.java
-@@ -3435,9 +3435,25 @@ public class GsmCdmaPhone extends Phone {
+@@ -3455,9 +3455,25 @@ public class GsmCdmaPhone extends Phone {
                  if (version != null) {
                      int length = version.length();
                      final int MAX_VERSION_LEN = SystemProperties.PROP_VALUE_MAX/2;
@@ -30,4 +104,2503 @@ index d0f9a21..3e5f8f1 100644
 +                    }
                  }
              break;
+ 
+diff --git a/src/java/com/android/internal/telephony/RIL.java b/src/java/com/android/internal/telephony/RIL.java
+index 39b6d37..c3d9b09 100644
+--- a/src/java/com/android/internal/telephony/RIL.java
++++ b/src/java/com/android/internal/telephony/RIL.java
+@@ -151,6 +151,9 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     /** @hide */
+     public static final HalVersion RADIO_HAL_VERSION_UNKNOWN = HalVersion.UNKNOWN;
+ 
++    /** @hide */
++    public static final HalVersion RADIO_HAL_VERSION_1_0 = new HalVersion(1, 0);
++
+     /** @hide */
+     public static final HalVersion RADIO_HAL_VERSION_1_1 = new HalVersion(1, 1);
+ 
+@@ -750,7 +753,43 @@ public class RIL extends BaseCommands implements CommandsInterface {
+                 }
+ 
+                 if (mRadioProxy == null) {
+-                    riljLoge("IRadio <1.4 is no longer supported.");
++                    try {
++                        mRadioProxy = android.hardware.radio.V1_3.IRadio.getService(
++                                HIDL_SERVICE_NAME[mPhoneId], true);
++                        mHalVersion.put(HAL_SERVICE_RADIO, RADIO_HAL_VERSION_1_3);
++                    } catch (NoSuchElementException e) {
++                    }
++                }
++
++                if (mRadioProxy == null) {
++                    try {
++                        mRadioProxy = android.hardware.radio.V1_2.IRadio.getService(
++                                HIDL_SERVICE_NAME[mPhoneId], true);
++                        mHalVersion.put(HAL_SERVICE_RADIO, RADIO_HAL_VERSION_1_2);
++                    } catch (NoSuchElementException e) {
++                    }
++                }
++
++                if (mRadioProxy == null) {
++                    try {
++                        mRadioProxy = android.hardware.radio.V1_1.IRadio.getService(
++                                HIDL_SERVICE_NAME[mPhoneId], true);
++                        mHalVersion.put(HAL_SERVICE_RADIO, RADIO_HAL_VERSION_1_1);
++                    } catch (NoSuchElementException e) {
++                    }
++                }
++
++                if (mRadioProxy == null) {
++                    try {
++                        mRadioProxy = android.hardware.radio.V1_0.IRadio.getService(
++                                HIDL_SERVICE_NAME[mPhoneId], true);
++                        mHalVersion.put(HAL_SERVICE_RADIO, RADIO_HAL_VERSION_1_0);
++                    } catch (NoSuchElementException e) {
++                    }
++                }
++
++                if (mRadioProxy == null) {
++                    riljLoge("IRadio HIDL service is not available.");
+                 }
+ 
+                 if (mRadioProxy != null) {
+@@ -990,7 +1029,51 @@ public class RIL extends BaseCommands implements CommandsInterface {
+ 
+                 if (serviceProxy.isEmpty()
+                         && mHalVersion.get(service).less(RADIO_HAL_VERSION_2_0)) {
+-                    riljLoge("IRadio <1.4 is no longer supported.");
++                    try {
++                        mHalVersion.put(service, RADIO_HAL_VERSION_1_3);
++                        serviceProxy.setHidl(mHalVersion.get(service),
++                                android.hardware.radio.V1_3.IRadio.getService(
++                                        HIDL_SERVICE_NAME[mPhoneId], true));
++                    } catch (NoSuchElementException e) {
++                    }
++                }
++
++                if (serviceProxy.isEmpty()
++                        && mHalVersion.get(service).less(RADIO_HAL_VERSION_2_0)) {
++                    try {
++                        mHalVersion.put(service, RADIO_HAL_VERSION_1_2);
++                        serviceProxy.setHidl(mHalVersion.get(service),
++                                android.hardware.radio.V1_2.IRadio.getService(
++                                        HIDL_SERVICE_NAME[mPhoneId], true));
++                    } catch (NoSuchElementException e) {
++                    }
++                }
++
++                if (serviceProxy.isEmpty()
++                        && mHalVersion.get(service).less(RADIO_HAL_VERSION_2_0)) {
++                    try {
++                        mHalVersion.put(service, RADIO_HAL_VERSION_1_1);
++                        serviceProxy.setHidl(mHalVersion.get(service),
++                                android.hardware.radio.V1_1.IRadio.getService(
++                                        HIDL_SERVICE_NAME[mPhoneId], true));
++                    } catch (NoSuchElementException e) {
++                    }
++                }
++
++                if (serviceProxy.isEmpty()
++                        && mHalVersion.get(service).less(RADIO_HAL_VERSION_2_0)) {
++                    try {
++                        mHalVersion.put(service, RADIO_HAL_VERSION_1_0);
++                        serviceProxy.setHidl(mHalVersion.get(service),
++                                android.hardware.radio.V1_0.IRadio.getService(
++                                        HIDL_SERVICE_NAME[mPhoneId], true));
++                    } catch (NoSuchElementException e) {
++                    }
++                }
++
++                if (serviceProxy.isEmpty()
++                        && mHalVersion.get(service).less(RADIO_HAL_VERSION_2_0)) {
++                    riljLoge("IRadio HIDL service is not available.");
+                 }
+ 
+                 if (!serviceProxy.isEmpty()) {
+@@ -1429,7 +1512,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getIccCardStatus(Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("getIccCardStatus", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getIccCardStatus", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1452,7 +1535,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void supplyIccPinForApp(String pin, String aid, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("supplyIccPinForApp", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("supplyIccPinForApp", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1477,7 +1560,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void supplyIccPukForApp(String puk, String newPin, String aid, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("supplyIccPukForApp", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("supplyIccPukForApp", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1504,7 +1587,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void supplyIccPin2ForApp(String pin, String aid, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("supplyIccPin2ForApp", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("supplyIccPin2ForApp", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1529,7 +1612,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void supplyIccPuk2ForApp(String puk, String newPin2, String aid, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("supplyIccPuk2ForApp", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("supplyIccPuk2ForApp", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1555,7 +1638,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void changeIccPinForApp(String oldPin, String newPin, String aid, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("changeIccPinForApp", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("changeIccPinForApp", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1582,7 +1665,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void changeIccPin2ForApp(String oldPin2, String newPin2, String aid, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("changeIccPin2ForApp", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("changeIccPin2ForApp", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1605,7 +1688,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void supplyNetworkDepersonalization(String netpin, Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("supplyNetworkDepersonalization", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1654,7 +1737,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getCurrentCalls(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("getCurrentCalls", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getCurrentCalls", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1679,7 +1762,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void enableModem(boolean enable, Message result) {
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("enableModem", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("enableModem", modemProxy, result, RADIO_HAL_VERSION_1_3)) {
+             return;
+         }
+ 
+@@ -1700,7 +1783,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+             Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("setSystemSelectionChannels", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_3)) {
+             return;
+         }
+ 
+@@ -1741,7 +1824,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getModemStatus(Message result) {
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("getModemStatus", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getModemStatus", modemProxy, result, RADIO_HAL_VERSION_1_3)) {
+             return;
+         }
+ 
+@@ -1759,13 +1842,14 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void dial(String address, boolean isEmergencyCall, EmergencyNumber emergencyNumberInfo,
+             boolean hasKnownUserIntentEmergency, int clirMode, UUSInfo uusInfo, Message result) {
+-        if (isEmergencyCall && emergencyNumberInfo != null) {
++        if (isEmergencyCall && emergencyNumberInfo != null
++                && mHalVersion.get(HAL_SERVICE_VOICE).greaterOrEqual(RADIO_HAL_VERSION_1_4)) {
+             emergencyDial(address, emergencyNumberInfo, hasKnownUserIntentEmergency, clirMode,
+                     uusInfo, result);
+             return;
+         }
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("dial", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("dial", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1809,7 +1893,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getIMSIForApp(String aid, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("getIMSIForApp", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getIMSIForApp", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1827,7 +1911,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void hangupConnection(int gsmIndex, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("hangupConnection", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("hangupConnection", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1848,7 +1932,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void hangupWaitingOrBackground(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+         if (!canMakeRequest("hangupWaitingOrBackground", voiceProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1869,7 +1953,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void hangupForegroundResumeBackground(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+         if (!canMakeRequest("hangupForegroundResumeBackground", voiceProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1889,7 +1973,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void switchWaitingOrHoldingAndActive(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+         if (!canMakeRequest("switchWaitingOrHoldingAndActive", voiceProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1908,7 +1992,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void conference(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("conference", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("conference", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1926,7 +2010,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void rejectCall(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("rejectCall", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("rejectCall", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1944,7 +2028,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getLastCallFailCause(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("getLastCallFailCause", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getLastCallFailCause", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1963,7 +2047,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getSignalStrength(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+-        if (!canMakeRequest("getSignalStrength", networkProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getSignalStrength", networkProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -1982,7 +2066,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void getVoiceRegistrationState(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("getVoiceRegistrationState", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2007,7 +2091,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void getDataRegistrationState(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("getDataRegistrationState", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2031,7 +2115,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getOperator(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+-        if (!canMakeRequest("getOperator", networkProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getOperator", networkProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2051,7 +2135,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setRadioPower(boolean on, boolean forEmergencyCall,
+             boolean preferredForEmergencyCall, Message result) {
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("setRadioPower", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setRadioPower", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2072,7 +2156,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void sendDtmf(char c, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("sendDtmf", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendDtmf", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2091,7 +2175,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void sendSMS(String smscPdu, String pdu, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+-        if (!canMakeRequest("sendSMS", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendSMS", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2130,7 +2214,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void sendSMSExpectMore(String smscPdu, String pdu, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+-        if (!canMakeRequest("sendSMSExpectMore", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendSMSExpectMore", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2154,7 +2238,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+             int reason, LinkProperties linkProperties, int pduSessionId, NetworkSliceInfo sliceInfo,
+             TrafficDescriptor trafficDescriptor, boolean matchAllRuleAllowed, Message result) {
+         RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
+-        if (!canMakeRequest("setupDataCall", dataProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setupDataCall", dataProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2187,7 +2271,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void iccIOForApp(int command, int fileId, String path, int p1, int p2, int p3,
+             String data, String pin2, String aid, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("iccIOForApp", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("iccIOForApp", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2217,7 +2301,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void sendUSSD(String ussd, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("sendUSSD", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendUSSD", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2238,7 +2322,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void cancelPendingUssd(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("cancelPendingUssd", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("cancelPendingUssd", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2256,7 +2340,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getCLIR(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("getCLIR", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getCLIR", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2274,7 +2358,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setCLIR(int clirMode, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("setCLIR", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setCLIR", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2294,7 +2378,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void queryCallForwardStatus(int cfReason, int serviceClass, String number,
+             Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("queryCallForwardStatus", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("queryCallForwardStatus", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2315,7 +2399,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setCallForward(int action, int cfReason, int serviceClass, String number,
+             int timeSeconds, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("setCallForward", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setCallForward", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2336,7 +2420,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void queryCallWaiting(int serviceClass, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("queryCallWaiting", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("queryCallWaiting", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2356,7 +2440,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setCallWaiting(boolean enable, int serviceClass, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("setCallWaiting", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setCallWaiting", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2376,7 +2460,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void acknowledgeLastIncomingGsmSms(boolean success, int cause, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+         if (!canMakeRequest("acknowledgeLastIncomingGsmSms", messagingProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2395,7 +2479,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void acceptCall(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("acceptCall", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("acceptCall", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2414,7 +2498,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void deactivateDataCall(int cid, int reason, Message result) {
+         RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
+-        if (!canMakeRequest("deactivateDataCall", dataProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("deactivateDataCall", dataProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2443,7 +2527,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void queryFacilityLockForApp(String facility, String password, int serviceClass,
+             String appId, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("queryFacilityLockForApp", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("queryFacilityLockForApp", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2475,7 +2559,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setFacilityLockForApp(String facility, boolean lockState, String password,
+             int serviceClass, String appId, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("setFacilityLockForApp", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setFacilityLockForApp", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2499,7 +2583,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void changeBarringPassword(String facility, String oldPwd, String newPwd,
+             Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+-        if (!canMakeRequest("changeBarringPassword", networkProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("changeBarringPassword", networkProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2524,7 +2608,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void getNetworkSelectionMode(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("getNetworkSelectionMode", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2544,7 +2628,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setNetworkSelectionModeAutomatic(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("setNetworkSelectionModeAutomatic", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2565,7 +2649,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setNetworkSelectionModeManual(String operatorNumeric, int ran, Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("setNetworkSelectionModeManual", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2586,7 +2670,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getAvailableNetworks(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+-        if (!canMakeRequest("getAvailableNetworks", networkProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getAvailableNetworks", networkProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2611,7 +2695,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void startNetworkScan(NetworkScanRequest networkScanRequest, Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+-        if (!canMakeRequest("startNetworkScan", networkProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("startNetworkScan", networkProxy, result, RADIO_HAL_VERSION_1_2)) {
+             return;
+         }
+ 
+@@ -2636,7 +2720,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void stopNetworkScan(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+-        if (!canMakeRequest("stopNetworkScan", networkProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("stopNetworkScan", networkProxy, result, RADIO_HAL_VERSION_1_1)) {
+             return;
+         }
+ 
+@@ -2654,7 +2738,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void startDtmf(char c, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("startDtmf", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("startDtmf", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2673,7 +2757,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void stopDtmf(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("stopDtmf", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("stopDtmf", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2691,7 +2775,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void separateConnection(int gsmIndex, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("separateConnection", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("separateConnection", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2711,7 +2795,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getBasebandVersion(Message result) {
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("getBasebandVersion", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getBasebandVersion", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2729,7 +2813,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setMute(boolean enableMute, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("setMute", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setMute", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2748,7 +2832,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getMute(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("getMute", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getMute", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2766,7 +2850,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void queryCLIP(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("queryCLIP", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("queryCLIP", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2784,7 +2868,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getDataCallList(Message result) {
+         RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
+-        if (!canMakeRequest("getDataCallList", dataProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getDataCallList", dataProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2803,7 +2887,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setSuppServiceNotifications(boolean enable, Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("setSuppServiceNotifications", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2823,7 +2907,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void writeSmsToSim(int status, String smsc, String pdu, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+-        if (!canMakeRequest("writeSmsToSim", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("writeSmsToSim", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2844,7 +2928,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void deleteSmsOnSim(int index, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+-        if (!canMakeRequest("deleteSmsOnSim", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("deleteSmsOnSim", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2863,7 +2947,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setBandMode(int bandMode, Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+-        if (!canMakeRequest("setBandMode", networkProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setBandMode", networkProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2883,7 +2967,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void queryAvailableBandMode(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("queryAvailableBandMode", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2902,7 +2986,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void sendEnvelope(String contents, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("sendEnvelope", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendEnvelope", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2922,7 +3006,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void sendTerminalResponse(String contents, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("sendTerminalResponse", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendTerminalResponse", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2944,7 +3028,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void sendEnvelopeWithStatus(String contents, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("sendEnvelopeWithStatus", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendEnvelopeWithStatus", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2965,7 +3049,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void explicitCallTransfer(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("explicitCallTransfer", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("explicitCallTransfer", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -2985,7 +3069,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setPreferredNetworkType(@PrefNetworkMode int networkType , Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("setPreferredNetworkType", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3000,7 +3084,12 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         mMetrics.writeSetPreferredNetworkType(mPhoneId, networkType);
+ 
+         radioServiceInvokeHelper(HAL_SERVICE_NETWORK, rr, "setPreferredNetworkType", () -> {
+-            networkProxy.setPreferredNetworkTypeBitmap(rr.mSerial, mAllowedNetworkTypesBitmask);
++            if (mHalVersion.get(HAL_SERVICE_NETWORK).less(RADIO_HAL_VERSION_1_4)) {
++                networkProxy.setPreferredNetworkType(rr.mSerial, networkType);
++            } else {
++                networkProxy.setPreferredNetworkTypeBitmap(
++                        rr.mSerial, mAllowedNetworkTypesBitmask);
++            }
+         });
+     }
+ 
+@@ -3008,7 +3097,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void getPreferredNetworkType(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("getPreferredNetworkType", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3056,7 +3145,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void getAllowedNetworkTypesBitmap(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("getAllowedNetworkTypesBitmap", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3075,7 +3164,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setLocationUpdates(boolean enable, WorkSource workSource, Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+-        if (!canMakeRequest("setLocationUpdates", networkProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setLocationUpdates", networkProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3224,7 +3313,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         if (mFeatureFlags.cleanupCdma()) return;
+ 
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("setCdmaSubscriptionSource", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setCdmaSubscriptionSource", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3247,7 +3336,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+ 
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("queryCdmaRoamingPreference", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3269,7 +3358,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+ 
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("setCdmaRoamingPreference", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3289,7 +3378,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void queryTTYMode(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("queryTTYMode", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("queryTTYMode", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3307,7 +3396,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setTTYMode(int ttyMode, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("setTTYMode", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setTTYMode", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3327,7 +3416,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setPreferredVoicePrivacy(boolean enable, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+         if (!canMakeRequest("setPreferredVoicePrivacy", voiceProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3348,7 +3437,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void getPreferredVoicePrivacy(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+         if (!canMakeRequest("getPreferredVoicePrivacy", voiceProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3369,7 +3458,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         if (mFeatureFlags.cleanupCdma()) return;
+ 
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("sendCDMAFeatureCode", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendCDMAFeatureCode", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3389,7 +3478,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void sendBurstDtmf(String dtmfString, int on, int off, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+-        if (!canMakeRequest("sendBurstDtmf", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendBurstDtmf", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3412,7 +3501,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+ 
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+         if (!canMakeRequest("sendCdmaSMSExpectMore", messagingProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3439,7 +3528,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         if (mFeatureFlags.cleanupCdma()) return;
+ 
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+-        if (!canMakeRequest("sendCdmaSms", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendCdmaSms", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3463,7 +3552,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+ 
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+         if (!canMakeRequest("acknowledgeLastIncomingCdmaSms", messagingProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3485,7 +3574,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void getGsmBroadcastConfig(Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+         if (!canMakeRequest("getGsmBroadcastConfig", messagingProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3505,7 +3594,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setGsmBroadcastConfig(SmsBroadcastConfigInfo[] config, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+         if (!canMakeRequest("setGsmBroadcastConfig", messagingProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3529,7 +3618,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setGsmBroadcastActivation(boolean activate, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+         if (!canMakeRequest("setGsmBroadcastActivation", messagingProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3552,7 +3641,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+ 
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+         if (!canMakeRequest("getCdmaBroadcastConfig", messagingProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3574,7 +3663,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+ 
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+         if (!canMakeRequest("setCdmaBroadcastConfig", messagingProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3600,7 +3689,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+ 
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+         if (!canMakeRequest("setCdmaBroadcastActivation", messagingProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3622,7 +3711,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         if (mFeatureFlags.cleanupCdma()) return;
+ 
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("getCDMASubscription", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getCDMASubscription", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3640,7 +3729,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void writeSmsToRuim(int status, byte[] pdu, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+-        if (!canMakeRequest("writeSmsToRuim", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("writeSmsToRuim", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3662,7 +3751,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         if (mFeatureFlags.cleanupCdma()) return;
+ 
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+-        if (!canMakeRequest("deleteSmsOnRuim", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("deleteSmsOnRuim", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3682,7 +3771,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getDeviceIdentity(Message result) {
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("getDeviceIdentity", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getDeviceIdentity", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3719,7 +3808,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void exitEmergencyCallbackMode(Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+         if (!canMakeRequest("exitEmergencyCallbackMode", voiceProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3738,7 +3827,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getSmscAddress(Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+-        if (!canMakeRequest("getSmscAddress", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getSmscAddress", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3756,7 +3845,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setSmscAddress(String address, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+-        if (!canMakeRequest("setSmscAddress", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setSmscAddress", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3776,7 +3865,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void reportSmsMemoryStatus(boolean available, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+         if (!canMakeRequest("reportSmsMemoryStatus", messagingProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3796,7 +3885,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void reportStkServiceIsRunning(Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("reportStkServiceIsRunning", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("reportStkServiceIsRunning", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3817,7 +3906,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         if (mFeatureFlags.cleanupCdma()) return;
+ 
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("getCdmaSubscriptionSource", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getCdmaSubscriptionSource", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3837,7 +3926,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void acknowledgeIncomingGsmSmsWithPdu(boolean success, String ackPdu, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+         if (!canMakeRequest("acknowledgeIncomingGsmSmsWithPdu", messagingProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3860,7 +3949,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void getVoiceRadioTechnology(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("getVoiceRadioTechnology", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3878,7 +3967,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getCellInfoList(Message result, WorkSource workSource) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+-        if (!canMakeRequest("getCellInfoList", networkProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getCellInfoList", networkProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3897,7 +3986,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setCellInfoListRate(int rateInMillis, Message result, WorkSource workSource) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+-        if (!canMakeRequest("setCellInfoListRate", networkProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setCellInfoListRate", networkProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3917,7 +4006,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setInitialAttachApn(DataProfile dataProfile, Message result) {
+         RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
+-        if (!canMakeRequest("setInitialAttachApn", dataProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setInitialAttachApn", dataProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3937,7 +4026,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void getImsRegistrationState(Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("getImsRegistrationState", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3957,7 +4046,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void sendImsGsmSms(String smscPdu, String pdu, int retry, int messageRef,
+             Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+-        if (!canMakeRequest("sendImsGsmSms", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendImsGsmSms", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -3978,7 +4067,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void sendImsCdmaSms(byte[] pdu, int retry, int messageRef, Message result) {
+         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
+-        if (!canMakeRequest("sendImsCdmaSms", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendImsCdmaSms", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4001,7 +4090,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+             String data, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+         if (!canMakeRequest("iccTransmitApduBasicChannel", simProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4027,7 +4116,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void iccOpenLogicalChannel(String aid, int p2, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("iccOpenLogicalChannel", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("iccOpenLogicalChannel", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4050,7 +4139,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void iccCloseLogicalChannel(int channel, boolean isEs10, Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("iccCloseLogicalChannel", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("iccCloseLogicalChannel", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4075,7 +4164,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+ 
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+         if (!canMakeRequest("iccTransmitApduLogicalChannel", simProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4106,7 +4195,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         if (mFeatureFlags.cleanupCdma()) return;
+ 
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("nvReadItem", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("nvReadItem", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4128,7 +4217,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         if (mFeatureFlags.cleanupCdma()) return;
+ 
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("nvWriteItem", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("nvWriteItem", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4151,7 +4240,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         if (mFeatureFlags.cleanupCdma()) return;
+ 
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("nvWriteCdmaPrl", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("nvWriteCdmaPrl", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4173,7 +4262,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         if (mFeatureFlags.cleanupCdma()) return;
+ 
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("nvResetConfig", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("nvResetConfig", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4193,7 +4282,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setUiccSubscription(int slotId, int appIndex, int subId, int subStatus,
+             Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("setUiccSubscription", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setUiccSubscription", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4214,7 +4303,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setDataAllowed(boolean allowed, Message result) {
+         RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
+-        if (!canMakeRequest("setDataAllowed", dataProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setDataAllowed", dataProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4233,7 +4322,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getHardwareConfig(Message result) {
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("getHardwareConfig", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getHardwareConfig", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4255,7 +4344,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+             Message result) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+         if (!canMakeRequest("requestIccSimAuthentication", simProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4277,7 +4366,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setDataProfile(DataProfile[] dps, Message result) {
+         RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
+-        if (!canMakeRequest("setDataProfile", dataProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setDataProfile", dataProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4299,7 +4388,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void requestShutdown(Message result) {
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("requestShutdown", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("requestShutdown", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4317,7 +4406,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getRadioCapability(Message result) {
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("getRadioCapability", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getRadioCapability", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4336,7 +4425,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setRadioCapability(RadioCapability rc, Message result) {
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("setRadioCapability", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setRadioCapability", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4388,7 +4477,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getModemActivityInfo(Message result, WorkSource workSource) {
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("getModemActivityInfo", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getModemActivityInfo", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4412,7 +4501,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         Objects.requireNonNull(carrierRestrictionRules, "Carrier restriction cannot be null.");
+ 
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("setAllowedCarriers", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setAllowedCarriers", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4432,7 +4521,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void getAllowedCarriers(Message result, WorkSource workSource) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("getAllowedCarriers", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("getAllowedCarriers", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4451,7 +4540,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void sendDeviceState(int stateType, boolean state, Message result) {
+         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
+-        if (!canMakeRequest("sendDeviceState", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("sendDeviceState", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4471,7 +4560,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void setUnsolResponseFilter(int filter, Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("setUnsolResponseFilter", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4493,7 +4582,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+             @NonNull List<SignalThresholdInfo> signalThresholdInfos, @Nullable Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("setSignalStrengthReportingCriteria", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_2)) {
+             return;
+         }
+ 
+@@ -4517,7 +4606,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+             Message result) {
+         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
+         if (!canMakeRequest("setLinkCapacityReportingCriteria", networkProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_2)) {
+             return;
+         }
+ 
+@@ -4539,7 +4628,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void setSimCardPower(int state, Message result, WorkSource workSource) {
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+-        if (!canMakeRequest("setSimCardPower", simProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("setSimCardPower", simProxy, result, RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+@@ -4562,7 +4651,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         Objects.requireNonNull(imsiEncryptionInfo, "ImsiEncryptionInfo cannot be null.");
+         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
+         if (!canMakeRequest("setCarrierInfoForImsiEncryption", simProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_1)) {
+             return;
+         }
+ 
+@@ -4582,7 +4671,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+             int intervalMillis, Message result) {
+         Objects.requireNonNull(packetData, "KeepaliveRequest cannot be null.");
+         RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
+-        if (!canMakeRequest("startNattKeepalive", dataProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("startNattKeepalive", dataProxy, result, RADIO_HAL_VERSION_1_1)) {
+             return;
+         }
+ 
+@@ -4600,7 +4689,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     @Override
+     public void stopNattKeepalive(int sessionHandle, Message result) {
+         RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
+-        if (!canMakeRequest("stopNattKeepalive", dataProxy, result, RADIO_HAL_VERSION_1_4)) {
++        if (!canMakeRequest("stopNattKeepalive", dataProxy, result, RADIO_HAL_VERSION_1_1)) {
+             return;
+         }
+ 
+@@ -4682,7 +4771,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+     public void handleCallSetupRequestFromSim(boolean accept, Message result) {
+         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
+         if (!canMakeRequest("handleCallSetupRequestFromSim", voiceProxy, result,
+-                RADIO_HAL_VERSION_1_4)) {
++                RADIO_HAL_VERSION_1_0)) {
+             return;
+         }
+ 
+diff --git a/src/java/com/android/internal/telephony/RILUtils.java b/src/java/com/android/internal/telephony/RILUtils.java
+index 15e2374..726570a 100644
+--- a/src/java/com/android/internal/telephony/RILUtils.java
++++ b/src/java/com/android/internal/telephony/RILUtils.java
+@@ -896,6 +896,64 @@ public class RILUtils {
+      * @param dp Data profile
+      * @return The converted DataProfileInfo
+      */
++    public static android.hardware.radio.V1_0.DataProfileInfo convertToHalDataProfile10(
++            DataProfile dp) {
++        android.hardware.radio.V1_0.DataProfileInfo dpi =
++                new android.hardware.radio.V1_0.DataProfileInfo();
++
++        dpi.apn = dp.getApn();
++        dpi.protocol = ApnSetting.getProtocolStringFromInt(dp.getProtocolType());
++        dpi.roamingProtocol = ApnSetting.getProtocolStringFromInt(dp.getRoamingProtocolType());
++        dpi.authType = dp.getAuthType();
++        dpi.user = TextUtils.emptyIfNull(dp.getUserName());
++        dpi.password = TextUtils.emptyIfNull(dp.getPassword());
++        dpi.type = dp.getType();
++        dpi.maxConnsTime = dp.getMaxConnectionsTime();
++        dpi.maxConns = dp.getMaxConnections();
++        dpi.waitTime = dp.getWaitTime();
++        dpi.enabled = dp.isEnabled();
++        dpi.supportedApnTypesBitmap = dp.getSupportedApnTypesBitmask();
++        dpi.bearerBitmap = ServiceState.convertNetworkTypeBitmaskToBearerBitmask(
++                dp.getBearerBitmask()) << 1;
++        dpi.mtu = dp.getMtuV4();
++        dpi.profileId = dp.isPersistent() ? dp.getProfileId()
++                : android.hardware.radio.V1_0.DataProfileId.INVALID;
++        int mvnoType = android.hardware.radio.V1_0.MvnoType.NONE;
++        String mvnoMatchData = "";
++        if (dp.getApnSetting() != null) {
++            int apnMvno = dp.getApnSetting().getMvnoType();
++            if (apnMvno == ApnSetting.MVNO_TYPE_SPN) {
++                mvnoType = android.hardware.radio.V1_0.MvnoType.SPN;
++            } else if (apnMvno == ApnSetting.MVNO_TYPE_IMSI) {
++                mvnoType = android.hardware.radio.V1_0.MvnoType.IMSI;
++            } else if (apnMvno == ApnSetting.MVNO_TYPE_GID) {
++                mvnoType = android.hardware.radio.V1_0.MvnoType.GID;
++            }
++            mvnoMatchData = TextUtils.emptyIfNull(dp.getApnSetting().getMvnoMatchData());
++        }
++        dpi.mvnoType = mvnoType;
++        dpi.mvnoMatchData = mvnoMatchData;
++        return dpi;
++    }
++
++    public static int convertToHalRadioTechnology(int accessNetworkType) {
++        switch (accessNetworkType) {
++            case AccessNetworkConstants.AccessNetworkType.GERAN:
++                return android.hardware.radio.V1_0.RadioTechnology.GSM;
++            case AccessNetworkConstants.AccessNetworkType.UTRAN:
++                return android.hardware.radio.V1_0.RadioTechnology.UMTS;
++            case AccessNetworkConstants.AccessNetworkType.EUTRAN:
++                return android.hardware.radio.V1_0.RadioTechnology.LTE;
++            case AccessNetworkConstants.AccessNetworkType.CDMA2000:
++                return android.hardware.radio.V1_0.RadioTechnology.IS95A;
++            case AccessNetworkConstants.AccessNetworkType.IWLAN:
++                return android.hardware.radio.V1_0.RadioTechnology.IWLAN;
++            case AccessNetworkConstants.AccessNetworkType.UNKNOWN:
++            default:
++                return android.hardware.radio.V1_0.RadioTechnology.UNKNOWN;
++        }
++    }
++
+     public static android.hardware.radio.V1_4.DataProfileInfo convertToHalDataProfile14(
+             DataProfile dp) {
+         android.hardware.radio.V1_4.DataProfileInfo dpi =
+@@ -2342,7 +2400,97 @@ public class RILUtils {
+         CellSignalStrengthTdscdma tdscdmaSs = null;
+         CellIdentityNr nrCi = null;
+         CellSignalStrengthNr nrSs = null;
+-        if (cellInfo instanceof android.hardware.radio.V1_4.CellInfo) {
++        if (cellInfo instanceof android.hardware.radio.V1_0.CellInfo) {
++            final android.hardware.radio.V1_0.CellInfo record =
++                    (android.hardware.radio.V1_0.CellInfo) cellInfo;
++            connectionStatus = CellInfo.CONNECTION_NONE;
++            registered = record.registered;
++            switch (record.cellInfoType) {
++                case android.hardware.radio.V1_0.CellInfoType.GSM:
++                    if (record.gsm.size() != 1) return null;
++                    type = CellInfo.TYPE_GSM;
++                    android.hardware.radio.V1_0.CellInfoGsm gsm = record.gsm.get(0);
++                    gsmCi = convertHalCellIdentityGsm(gsm.cellIdentityGsm);
++                    gsmSs = convertHalGsmSignalStrength(gsm.signalStrengthGsm);
++                    break;
++                case android.hardware.radio.V1_0.CellInfoType.CDMA:
++                    if (record.cdma.size() != 1) return null;
++                    type = CellInfo.TYPE_CDMA;
++                    android.hardware.radio.V1_0.CellInfoCdma cdma = record.cdma.get(0);
++                    cdmaCi = convertHalCellIdentityCdma(cdma.cellIdentityCdma);
++                    cdmaSs = convertHalCdmaSignalStrength(
++                            cdma.signalStrengthCdma, cdma.signalStrengthEvdo);
++                    break;
++                case android.hardware.radio.V1_0.CellInfoType.LTE:
++                    if (record.lte.size() != 1) return null;
++                    type = CellInfo.TYPE_LTE;
++                    android.hardware.radio.V1_0.CellInfoLte lte = record.lte.get(0);
++                    lteCi = convertHalCellIdentityLte(lte.cellIdentityLte);
++                    lteSs = convertHalLteSignalStrength(lte.signalStrengthLte);
++                    lteCc = new CellConfigLte();
++                    break;
++                case android.hardware.radio.V1_0.CellInfoType.WCDMA:
++                    if (record.wcdma.size() != 1) return null;
++                    type = CellInfo.TYPE_WCDMA;
++                    android.hardware.radio.V1_0.CellInfoWcdma wcdma = record.wcdma.get(0);
++                    wcdmaCi = convertHalCellIdentityWcdma(wcdma.cellIdentityWcdma);
++                    wcdmaSs = convertHalWcdmaSignalStrength(wcdma.signalStrengthWcdma);
++                    break;
++                case android.hardware.radio.V1_0.CellInfoType.TD_SCDMA:
++                    if (record.tdscdma.size() != 1) return null;
++                    type = CellInfo.TYPE_TDSCDMA;
++                    android.hardware.radio.V1_0.CellInfoTdscdma tdscdma = record.tdscdma.get(0);
++                    tdscdmaCi = convertHalCellIdentityTdscdma(tdscdma.cellIdentityTdscdma);
++                    tdscdmaSs = convertHalTdscdmaSignalStrength(tdscdma.signalStrengthTdscdma);
++                    break;
++                default: return null;
++            }
++        } else if (cellInfo instanceof android.hardware.radio.V1_2.CellInfo) {
++            final android.hardware.radio.V1_2.CellInfo record =
++                    (android.hardware.radio.V1_2.CellInfo) cellInfo;
++            connectionStatus = record.connectionStatus;
++            registered = record.registered;
++            switch (record.cellInfoType) {
++                case android.hardware.radio.V1_0.CellInfoType.GSM:
++                    if (record.gsm.size() != 1) return null;
++                    type = CellInfo.TYPE_GSM;
++                    android.hardware.radio.V1_2.CellInfoGsm gsm = record.gsm.get(0);
++                    gsmCi = convertHalCellIdentityGsm(gsm.cellIdentityGsm);
++                    gsmSs = convertHalGsmSignalStrength(gsm.signalStrengthGsm);
++                    break;
++                case android.hardware.radio.V1_0.CellInfoType.CDMA:
++                    if (record.cdma.size() != 1) return null;
++                    type = CellInfo.TYPE_CDMA;
++                    android.hardware.radio.V1_2.CellInfoCdma cdma = record.cdma.get(0);
++                    cdmaCi = convertHalCellIdentityCdma(cdma.cellIdentityCdma);
++                    cdmaSs = convertHalCdmaSignalStrength(
++                            cdma.signalStrengthCdma, cdma.signalStrengthEvdo);
++                    break;
++                case android.hardware.radio.V1_0.CellInfoType.LTE:
++                    if (record.lte.size() != 1) return null;
++                    type = CellInfo.TYPE_LTE;
++                    android.hardware.radio.V1_2.CellInfoLte lte = record.lte.get(0);
++                    lteCi = convertHalCellIdentityLte(lte.cellIdentityLte);
++                    lteSs = convertHalLteSignalStrength(lte.signalStrengthLte);
++                    lteCc = new CellConfigLte();
++                    break;
++                case android.hardware.radio.V1_0.CellInfoType.WCDMA:
++                    if (record.wcdma.size() != 1) return null;
++                    type = CellInfo.TYPE_WCDMA;
++                    android.hardware.radio.V1_2.CellInfoWcdma wcdma = record.wcdma.get(0);
++                    wcdmaCi = convertHalCellIdentityWcdma(wcdma.cellIdentityWcdma);
++                    wcdmaSs = convertHalWcdmaSignalStrength(wcdma.signalStrengthWcdma);
++                    break;
++                case android.hardware.radio.V1_0.CellInfoType.TD_SCDMA:
++                    if (record.tdscdma.size() != 1) return null;
++                    type = CellInfo.TYPE_TDSCDMA;
++                    android.hardware.radio.V1_2.CellInfoTdscdma tdscdma = record.tdscdma.get(0);
++                    tdscdmaCi = convertHalCellIdentityTdscdma(tdscdma.cellIdentityTdscdma);
++                    tdscdmaSs = convertHalTdscdmaSignalStrength(tdscdma.signalStrengthTdscdma);
++                    break;
++                default: return null;
++            }
++        } else if (cellInfo instanceof android.hardware.radio.V1_4.CellInfo) {
+             final android.hardware.radio.V1_4.CellInfo record =
+                     (android.hardware.radio.V1_4.CellInfo) cellInfo;
+             connectionStatus = record.connectionStatus;
+@@ -2578,7 +2726,37 @@ public class RILUtils {
+      */
+     public static CellIdentity convertHalCellIdentity(Object halCi) {
+         if (halCi == null) return null;
+-        if (halCi instanceof android.hardware.radio.V1_2.CellIdentity) {
++        if (halCi instanceof android.hardware.radio.V1_0.CellIdentity) {
++            android.hardware.radio.V1_0.CellIdentity ci =
++                    (android.hardware.radio.V1_0.CellIdentity) halCi;
++            switch (ci.cellInfoType) {
++                case CellInfo.TYPE_GSM:
++                    if (ci.cellIdentityGsm.size() == 1) {
++                        return convertHalCellIdentityGsm(ci.cellIdentityGsm.get(0));
++                    }
++                    break;
++                case CellInfo.TYPE_CDMA:
++                    if (ci.cellIdentityCdma.size() == 1) {
++                        return convertHalCellIdentityCdma(ci.cellIdentityCdma.get(0));
++                    }
++                    break;
++                case CellInfo.TYPE_LTE:
++                    if (ci.cellIdentityLte.size() == 1) {
++                        return convertHalCellIdentityLte(ci.cellIdentityLte.get(0));
++                    }
++                    break;
++                case CellInfo.TYPE_WCDMA:
++                    if (ci.cellIdentityWcdma.size() == 1) {
++                        return convertHalCellIdentityWcdma(ci.cellIdentityWcdma.get(0));
++                    }
++                    break;
++                case CellInfo.TYPE_TDSCDMA:
++                    if (ci.cellIdentityTdscdma.size() == 1) {
++                        return convertHalCellIdentityTdscdma(ci.cellIdentityTdscdma.get(0));
++                    }
++                    break;
++            }
++        } else if (halCi instanceof android.hardware.radio.V1_2.CellIdentity) {
+             android.hardware.radio.V1_2.CellIdentity ci =
+                     (android.hardware.radio.V1_2.CellIdentity) halCi;
+             switch (ci.cellInfoType) {
+@@ -2661,7 +2839,13 @@ public class RILUtils {
+      */
+     public static CellIdentityGsm convertHalCellIdentityGsm(Object gsm) {
+         if (gsm == null) return null;
+-        if (gsm instanceof android.hardware.radio.V1_2.CellIdentityGsm) {
++        if (gsm instanceof android.hardware.radio.V1_0.CellIdentityGsm) {
++            android.hardware.radio.V1_0.CellIdentityGsm ci =
++                    (android.hardware.radio.V1_0.CellIdentityGsm) gsm;
++            return new CellIdentityGsm(ci.lac, ci.cid, ci.arfcn,
++                    ci.bsic == (byte) 0xFF ? CellInfo.UNAVAILABLE : ci.bsic, ci.mcc,
++                    ci.mnc, null, null, new ArraySet<>());
++        } else if (gsm instanceof android.hardware.radio.V1_2.CellIdentityGsm) {
+             android.hardware.radio.V1_2.CellIdentityGsm ci =
+                     (android.hardware.radio.V1_2.CellIdentityGsm) gsm;
+             return new CellIdentityGsm(ci.base.lac, ci.base.cid, ci.base.arfcn,
+@@ -2700,7 +2884,12 @@ public class RILUtils {
+      */
+     public static CellIdentityCdma convertHalCellIdentityCdma(Object cdma) {
+         if (cdma == null) return null;
+-        if (cdma instanceof android.hardware.radio.V1_2.CellIdentityCdma) {
++        if (cdma instanceof android.hardware.radio.V1_0.CellIdentityCdma) {
++            android.hardware.radio.V1_0.CellIdentityCdma ci =
++                    (android.hardware.radio.V1_0.CellIdentityCdma) cdma;
++            return new CellIdentityCdma(ci.networkId, ci.systemId, ci.baseStationId,
++                    ci.longitude, ci.latitude, null, null);
++        } else if (cdma instanceof android.hardware.radio.V1_2.CellIdentityCdma) {
+             android.hardware.radio.V1_2.CellIdentityCdma ci =
+                     (android.hardware.radio.V1_2.CellIdentityCdma) cdma;
+             return new CellIdentityCdma(ci.base.networkId, ci.base.systemId, ci.base.baseStationId,
+@@ -2729,7 +2918,13 @@ public class RILUtils {
+      */
+     public static CellIdentityLte convertHalCellIdentityLte(Object lte) {
+         if (lte == null) return null;
+-        if (lte instanceof android.hardware.radio.V1_2.CellIdentityLte) {
++        if (lte instanceof android.hardware.radio.V1_0.CellIdentityLte) {
++            android.hardware.radio.V1_0.CellIdentityLte ci =
++                    (android.hardware.radio.V1_0.CellIdentityLte) lte;
++            return new CellIdentityLte(ci.ci, ci.pci, ci.tac, ci.earfcn,
++                    new int[] {}, CellInfo.UNAVAILABLE, ci.mcc, ci.mnc,
++                    null, null, new ArraySet<>(), null);
++        } else if (lte instanceof android.hardware.radio.V1_2.CellIdentityLte) {
+             android.hardware.radio.V1_2.CellIdentityLte ci =
+                     (android.hardware.radio.V1_2.CellIdentityLte) lte;
+             return new CellIdentityLte(ci.base.ci, ci.base.pci, ci.base.tac, ci.base.earfcn,
+@@ -2769,7 +2964,12 @@ public class RILUtils {
+      */
+     public static CellIdentityWcdma convertHalCellIdentityWcdma(Object wcdma) {
+         if (wcdma == null) return null;
+-        if (wcdma instanceof android.hardware.radio.V1_2.CellIdentityWcdma) {
++        if (wcdma instanceof android.hardware.radio.V1_0.CellIdentityWcdma) {
++            android.hardware.radio.V1_0.CellIdentityWcdma ci =
++                    (android.hardware.radio.V1_0.CellIdentityWcdma) wcdma;
++            return new CellIdentityWcdma(ci.lac, ci.cid, ci.psc, ci.uarfcn,
++                    ci.mcc, ci.mnc, null, null, new ArraySet<>(), null);
++        } else if (wcdma instanceof android.hardware.radio.V1_2.CellIdentityWcdma) {
+             android.hardware.radio.V1_2.CellIdentityWcdma ci =
+                     (android.hardware.radio.V1_2.CellIdentityWcdma) wcdma;
+             return new CellIdentityWcdma(ci.base.lac, ci.base.cid, ci.base.psc, ci.base.uarfcn,
+@@ -2807,7 +3007,12 @@ public class RILUtils {
+      */
+     public static CellIdentityTdscdma convertHalCellIdentityTdscdma(Object tdscdma) {
+         if (tdscdma == null) return null;
+-        if (tdscdma instanceof android.hardware.radio.V1_2.CellIdentityTdscdma) {
++        if (tdscdma instanceof android.hardware.radio.V1_0.CellIdentityTdscdma) {
++            android.hardware.radio.V1_0.CellIdentityTdscdma ci =
++                    (android.hardware.radio.V1_0.CellIdentityTdscdma) tdscdma;
++            return new CellIdentityTdscdma(ci.mcc, ci.mnc, ci.lac, ci.cid,
++                    ci.cpid, CellInfo.UNAVAILABLE, null, null, Collections.emptyList(), null);
++        } else if (tdscdma instanceof android.hardware.radio.V1_2.CellIdentityTdscdma) {
+             android.hardware.radio.V1_2.CellIdentityTdscdma ci =
+                     (android.hardware.radio.V1_2.CellIdentityTdscdma) tdscdma;
+             return new CellIdentityTdscdma(ci.base.mcc, ci.base.mnc, ci.base.lac, ci.base.cid,
+@@ -2882,7 +3087,27 @@ public class RILUtils {
+      */
+     public static SignalStrength convertHalSignalStrength(Object ss) {
+         if (ss == null) return null;
+-        if (ss instanceof android.hardware.radio.V1_4.SignalStrength) {
++        if (ss instanceof android.hardware.radio.V1_0.SignalStrength) {
++            android.hardware.radio.V1_0.SignalStrength signalStrength =
++                    (android.hardware.radio.V1_0.SignalStrength) ss;
++            return new SignalStrength(
++                    convertHalCdmaSignalStrength(signalStrength.cdma, signalStrength.evdo),
++                    convertHalGsmSignalStrength(signalStrength.gw),
++                    convertHalWcdmaSignalStrength(null),
++                    convertHalTdscdmaSignalStrength(signalStrength.tdScdma),
++                    convertHalLteSignalStrength(signalStrength.lte),
++                    convertHalNrSignalStrength(null));
++        } else if (ss instanceof android.hardware.radio.V1_2.SignalStrength) {
++            android.hardware.radio.V1_2.SignalStrength signalStrength =
++                    (android.hardware.radio.V1_2.SignalStrength) ss;
++            return new SignalStrength(
++                    convertHalCdmaSignalStrength(signalStrength.cdma, signalStrength.evdo),
++                    convertHalGsmSignalStrength(signalStrength.gsm),
++                    convertHalWcdmaSignalStrength(signalStrength.wcdma),
++                    convertHalTdscdmaSignalStrength(signalStrength.tdScdma),
++                    convertHalLteSignalStrength(signalStrength.lte),
++                    convertHalNrSignalStrength(null));
++        } else if (ss instanceof android.hardware.radio.V1_4.SignalStrength) {
+             android.hardware.radio.V1_4.SignalStrength signalStrength =
+                     (android.hardware.radio.V1_4.SignalStrength) ss;
+             return new SignalStrength(
+@@ -3040,6 +3265,18 @@ public class RILUtils {
+      */
+     public static CellSignalStrengthWcdma convertHalWcdmaSignalStrength(Object wcdma) {
+         if (wcdma == null) return null;
++        if (wcdma instanceof android.hardware.radio.V1_0.WcdmaSignalStrength) {
++            android.hardware.radio.V1_0.WcdmaSignalStrength ss =
++                    (android.hardware.radio.V1_0.WcdmaSignalStrength) wcdma;
++            CellSignalStrengthWcdma ret = new CellSignalStrengthWcdma(
++                    CellSignalStrength.getRssiDbmFromAsu(ss.signalStrength),
++                    ss.bitErrorRate, CellInfo.UNAVAILABLE, CellInfo.UNAVAILABLE);
++            if (ret.getRssi() == CellInfo.UNAVAILABLE) {
++                ret.setDefaultValues();
++                ret.updateLevel(null, null);
++            }
++            return ret;
++        }
+         android.hardware.radio.V1_2.WcdmaSignalStrength ss =
+                 (android.hardware.radio.V1_2.WcdmaSignalStrength) wcdma;
+         CellSignalStrengthWcdma ret = new CellSignalStrengthWcdma(
+@@ -3078,6 +3315,18 @@ public class RILUtils {
+      */
+     public static CellSignalStrengthTdscdma convertHalTdscdmaSignalStrength(Object tdscdma) {
+         if (tdscdma == null) return null;
++        if (tdscdma instanceof android.hardware.radio.V1_0.TdScdmaSignalStrength) {
++            android.hardware.radio.V1_0.TdScdmaSignalStrength ss =
++                    (android.hardware.radio.V1_0.TdScdmaSignalStrength) tdscdma;
++            CellSignalStrengthTdscdma ret = new CellSignalStrengthTdscdma(
++                    CellInfo.UNAVAILABLE, CellInfo.UNAVAILABLE,
++                    CellSignalStrength.getRscpDbmFromAsu(ss.rscp));
++            if (ret.getRscp() == CellInfo.UNAVAILABLE) {
++                ret.setDefaultValues();
++                ret.updateLevel(null, null);
++            }
++            return ret;
++        }
+         android.hardware.radio.V1_2.TdscdmaSignalStrength ss =
+                 (android.hardware.radio.V1_2.TdscdmaSignalStrength) tdscdma;
+         CellSignalStrengthTdscdma ret = new CellSignalStrengthTdscdma(
+@@ -3294,7 +3543,28 @@ public class RILUtils {
+         NetworkSliceInfo sliceInfo = null;
+         List<TrafficDescriptor> trafficDescriptors = new ArrayList<>();
+ 
+-        if (dcResult instanceof android.hardware.radio.V1_4.SetupDataCallResult) {
++        if (dcResult instanceof android.hardware.radio.V1_0.SetupDataCallResult) {
++            final android.hardware.radio.V1_0.SetupDataCallResult result =
++                    (android.hardware.radio.V1_0.SetupDataCallResult) dcResult;
++            cause = result.status;
++            suggestedRetryTime = result.suggestedRetryTime;
++            cid = result.cid;
++            active = result.active;
++            protocolType = ApnSetting.getProtocolIntFromString(result.type);
++            ifname = result.ifname;
++            addresses = TextUtils.isEmpty(result.addresses) ? new String[0]
++                    : result.addresses.trim().split("\\s+");
++            dnses = TextUtils.isEmpty(result.dnses) ? new String[0]
++                    : result.dnses.trim().split("\\s+");
++            gateways = TextUtils.isEmpty(result.gateways) ? new String[0]
++                    : result.gateways.trim().split("\\s+");
++            pcscfs = TextUtils.isEmpty(result.pcscf) ? new String[0]
++                    : result.pcscf.trim().split("\\s+");
++            mtu = mtuV4 = mtuV6 = result.mtu;
++            for (String address : addresses) {
++                laList.add(convertToLinkAddress(address));
++            }
++        } else if (dcResult instanceof android.hardware.radio.V1_4.SetupDataCallResult) {
+             final android.hardware.radio.V1_4.SetupDataCallResult result =
+                     (android.hardware.radio.V1_4.SetupDataCallResult) dcResult;
+             cause = result.cause;
+@@ -3965,6 +4235,10 @@ public class RILUtils {
+             call16 = null;
+             call12 = (android.hardware.radio.V1_2.Call) halCall;
+             call10 = call12.base;
++        } else if (halCall instanceof android.hardware.radio.V1_0.Call) {
++            call16 = null;
++            call12 = null;
++            call10 = (android.hardware.radio.V1_0.Call) halCall;
+         } else {
+             call16 = null;
+             call12 = null;
+@@ -4243,6 +4517,7 @@ public class RILUtils {
+         }
+ 
+         IccCardStatus iccCardStatus = new IccCardStatus();
++        iccCardStatus.mSlotPortMapping = new IccSlotPortMapping();
+         if (cardStatus10 != null) {
+             iccCardStatus.setCardState(cardStatus10.cardState);
+             iccCardStatus.setUniversalPinState(cardStatus10.universalPinState);
+diff --git a/src/java/com/android/internal/telephony/RadioDataProxy.java b/src/java/com/android/internal/telephony/RadioDataProxy.java
+index 40db9e5..3423255 100644
+--- a/src/java/com/android/internal/telephony/RadioDataProxy.java
++++ b/src/java/com/android/internal/telephony/RadioDataProxy.java
+@@ -23,6 +23,7 @@ import android.os.Message;
+ import android.os.RemoteException;
+ import android.telephony.Rlog;
+ import android.telephony.data.DataProfile;
++import android.telephony.data.DataService;
+ import android.telephony.data.NetworkSliceInfo;
+ import android.telephony.data.TrafficDescriptor;
+ 
+@@ -127,8 +128,12 @@ public class RadioDataProxy extends RadioServiceProxy {
+         if (isEmpty()) return;
+         if (isAidl()) {
+             mDataProxy.deactivateDataCall(serial, cid, reason);
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_2)) {
++            ((android.hardware.radio.V1_2.IRadio) mRadioProxy).deactivateDataCall_1_2(
++                    serial, cid, reason);
+         } else {
+-            mRadioProxy.deactivateDataCall_1_2(serial, cid, reason);
++            mRadioProxy.deactivateDataCall(serial, cid,
++                    reason == DataService.REQUEST_REASON_SHUTDOWN);
+         }
+     }
+ 
+@@ -227,12 +232,18 @@ public class RadioDataProxy extends RadioServiceProxy {
+                 dpis.add(RILUtils.convertToHalDataProfile15(dp));
+             }
+             ((android.hardware.radio.V1_5.IRadio) mRadioProxy).setDataProfile_1_5(serial, dpis);
+-        } else {
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
+             ArrayList<android.hardware.radio.V1_4.DataProfileInfo> dpis = new ArrayList<>();
+             for (DataProfile dp : profiles) {
+                 dpis.add(RILUtils.convertToHalDataProfile14(dp));
+             }
+-            mRadioProxy.setDataProfile_1_4(serial, dpis);
++            ((android.hardware.radio.V1_4.IRadio) mRadioProxy).setDataProfile_1_4(serial, dpis);
++        } else {
++            ArrayList<android.hardware.radio.V1_0.DataProfileInfo> dpis = new ArrayList<>();
++            for (DataProfile dp : profiles) {
++                dpis.add(RILUtils.convertToHalDataProfile10(dp));
++            }
++            mRadioProxy.setDataProfile(serial, dpis, false);
+         }
+     }
+ 
+@@ -269,9 +280,13 @@ public class RadioDataProxy extends RadioServiceProxy {
+         } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_5)) {
+             ((android.hardware.radio.V1_5.IRadio) mRadioProxy).setInitialAttachApn_1_5(serial,
+                     RILUtils.convertToHalDataProfile15(dataProfile));
+-        } else {
+-            mRadioProxy.setInitialAttachApn_1_4(serial,
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
++            ((android.hardware.radio.V1_4.IRadio) mRadioProxy).setInitialAttachApn_1_4(serial,
+                     RILUtils.convertToHalDataProfile14(dataProfile));
++        } else {
++            mRadioProxy.setInitialAttachApn(serial,
++                    RILUtils.convertToHalDataProfile10(dataProfile), dataProfile.isPersistent(),
++                    false);
+         }
+     }
+ 
+@@ -336,10 +351,15 @@ public class RadioDataProxy extends RadioServiceProxy {
+                     accessNetwork, RILUtils.convertToHalDataProfile15(dataProfileInfo),
+                     roamingAllowed, reason, RILUtils.convertToHalLinkProperties15(linkProperties),
+                     dnses);
+-        } else {
+-            mRadioProxy.setupDataCall_1_4(serial, accessNetwork,
+-                    RILUtils.convertToHalDataProfile14(dataProfileInfo),
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
++            ((android.hardware.radio.V1_4.IRadio) mRadioProxy).setupDataCall_1_4(serial,
++                    accessNetwork, RILUtils.convertToHalDataProfile14(dataProfileInfo),
+                     roamingAllowed, reason, addresses, dnses);
++        } else {
++            mRadioProxy.setupDataCall(serial,
++                    RILUtils.convertToHalRadioTechnology(accessNetwork),
++                    RILUtils.convertToHalDataProfile10(dataProfileInfo),
++                    dataProfileInfo.isPersistent(), roamingAllowed, false);
+         }
+     }
+ 
+@@ -403,7 +423,7 @@ public class RadioDataProxy extends RadioServiceProxy {
+             req.maxKeepaliveIntervalMillis = intervalMillis;
+ 
+             mDataProxy.startKeepalive(serial, req);
+-        } else {
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_1)) {
+             android.hardware.radio.V1_1.KeepaliveRequest req =
+                     new android.hardware.radio.V1_1.KeepaliveRequest();
+ 
+@@ -430,7 +450,7 @@ public class RadioDataProxy extends RadioServiceProxy {
+             req.destinationPort = packetData.getDstPort();
+             req.maxKeepaliveIntervalMillis = intervalMillis;
+ 
+-            mRadioProxy.startKeepalive(serial, req);
++            ((android.hardware.radio.V1_1.IRadio) mRadioProxy).startKeepalive(serial, req);
+         }
+     }
+ 
+@@ -444,8 +464,8 @@ public class RadioDataProxy extends RadioServiceProxy {
+         if (isEmpty()) return;
+         if (isAidl()) {
+             mDataProxy.stopKeepalive(serial, sessionHandle);
+-        } else {
+-            mRadioProxy.stopKeepalive(serial, sessionHandle);
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_1)) {
++            ((android.hardware.radio.V1_1.IRadio) mRadioProxy).stopKeepalive(serial, sessionHandle);
+         }
+     }
+ }
+diff --git a/src/java/com/android/internal/telephony/RadioIndication.java b/src/java/com/android/internal/telephony/RadioIndication.java
+index aadfe62..7f610d8 100644
+--- a/src/java/com/android/internal/telephony/RadioIndication.java
++++ b/src/java/com/android/internal/telephony/RadioIndication.java
+@@ -241,7 +241,15 @@ public class RadioIndication extends IRadioIndication.Stub {
+ 
+     public void currentSignalStrength(int indicationType,
+             android.hardware.radio.V1_0.SignalStrength signalStrength) {
+-        mRil.unsljLogMore(RIL_UNSOL_SIGNAL_STRENGTH, "unsupported on IRadio < 1.4");
++        mRil.processIndication(HAL_SERVICE_RADIO, indicationType);
++
++        SignalStrength ss = RILUtils.convertHalSignalStrength(signalStrength);
++
++        if (mRil.isLogvOrTrace()) mRil.unsljLogvRet(RIL_UNSOL_SIGNAL_STRENGTH, ss);
++
++        if (mRil.mSignalStrengthRegistrant != null) {
++            mRil.mSignalStrengthRegistrant.notifyRegistrant(new AsyncResult(null, ss, null));
++        }
+     }
+ 
+     /**
+@@ -281,7 +289,15 @@ public class RadioIndication extends IRadioIndication.Stub {
+      */
+     public void currentSignalStrength_1_2(int indicationType,
+             android.hardware.radio.V1_2.SignalStrength signalStrength) {
+-        mRil.unsljLogMore(RIL_UNSOL_SIGNAL_STRENGTH, "unsupported on IRadio < 1.4");
++        mRil.processIndication(HAL_SERVICE_RADIO, indicationType);
++
++        SignalStrength ss = RILUtils.convertHalSignalStrength(signalStrength);
++
++        if (mRil.isLogvOrTrace()) mRil.unsljLogvRet(RIL_UNSOL_SIGNAL_STRENGTH, ss);
++
++        if (mRil.mSignalStrengthRegistrant != null) {
++            mRil.mSignalStrengthRegistrant.notifyRegistrant(new AsyncResult(null, ss, null));
++        }
+     }
+ 
+     /**
+@@ -374,7 +390,7 @@ public class RadioIndication extends IRadioIndication.Stub {
+     /** Indicates current data call list. */
+     public void dataCallListChanged(int indicationType,
+             ArrayList<android.hardware.radio.V1_0.SetupDataCallResult> dcList) {
+-        mRil.unsljLogMore(RIL_UNSOL_DATA_CALL_LIST_CHANGED, "unsupported on IRadio < 1.4");
++        responseDataCallListChanged(indicationType, dcList);
+     }
+ 
+     /** Indicates current data call list with radio HAL 1.4. */
+@@ -784,13 +800,15 @@ public class RadioIndication extends IRadioIndication.Stub {
+     /** Get unsolicited message for cellInfoList */
+     public void cellInfoList(int indicationType,
+             ArrayList<android.hardware.radio.V1_0.CellInfo> records) {
+-        mRil.unsljLogMore(RIL_UNSOL_CELL_INFO_LIST, "unsupported on IRadio < 1.4");
++        mRil.processIndication(HAL_SERVICE_RADIO, indicationType);
++        responseCellInfoList(records);
+     }
+ 
+     /** Get unsolicited message for cellInfoList using HAL V1_2 */
+     public void cellInfoList_1_2(int indicationType,
+             ArrayList<android.hardware.radio.V1_2.CellInfo> records) {
+-        mRil.unsljLogMore(RIL_UNSOL_CELL_INFO_LIST, "unsupported on IRadio < 1.4");
++        mRil.processIndication(HAL_SERVICE_RADIO, indicationType);
++        responseCellInfoList(records);
+     }
+ 
+     /** Get unsolicited message for cellInfoList using HAL V1_4 */
+diff --git a/src/java/com/android/internal/telephony/RadioModemProxy.java b/src/java/com/android/internal/telephony/RadioModemProxy.java
+index bc19d55..5d261db 100644
+--- a/src/java/com/android/internal/telephony/RadioModemProxy.java
++++ b/src/java/com/android/internal/telephony/RadioModemProxy.java
+@@ -88,8 +88,8 @@ public class RadioModemProxy extends RadioServiceProxy {
+         if (isEmpty()) return;
+         if (isAidl()) {
+             mModemProxy.enableModem(serial, on);
+-        } else {
+-            mRadioProxy.enableModem(serial, on);
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_3)) {
++            ((android.hardware.radio.V1_3.IRadio) mRadioProxy).enableModem(serial, on);
+         }
+     }
+ 
+@@ -171,8 +171,8 @@ public class RadioModemProxy extends RadioServiceProxy {
+         if (isEmpty()) return;
+         if (isAidl()) {
+             mModemProxy.getModemStackStatus(serial);
+-        } else {
+-            mRadioProxy.getModemStackStatus(serial);
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_3)) {
++            ((android.hardware.radio.V1_3.IRadio) mRadioProxy).getModemStackStatus(serial);
+         }
+     }
+ 
+diff --git a/src/java/com/android/internal/telephony/RadioNetworkProxy.java b/src/java/com/android/internal/telephony/RadioNetworkProxy.java
+index c4b6f76..d56e839 100644
+--- a/src/java/com/android/internal/telephony/RadioNetworkProxy.java
++++ b/src/java/com/android/internal/telephony/RadioNetworkProxy.java
+@@ -42,6 +42,10 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+     private static final String TAG = "RadioNetworkProxy";
+     private volatile android.hardware.radio.network.IRadioNetwork mNetworkProxy = null;
+ 
++    private static final int INDICATION_FILTERS_ALL_V1_0 =
++            android.hardware.radio.V1_0.IndicationFilter.SIGNAL_STRENGTH
++                    | android.hardware.radio.V1_0.IndicationFilter.FULL_NETWORK_STATE
++                    | android.hardware.radio.V1_0.IndicationFilter.DATA_CALL_DORMANCY_CHANGED;
+     private static final int INDICATION_FILTERS_ALL_V1_2 =
+             android.hardware.radio.V1_5.IndicationFilter.SIGNAL_STRENGTH
+                     | android.hardware.radio.V1_5.IndicationFilter.FULL_NETWORK_STATE
+@@ -121,8 +125,10 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+             mNetworkProxy.getAllowedNetworkTypesBitmap(serial);
+         } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_6)) {
+             ((android.hardware.radio.V1_6.IRadio) mRadioProxy).getAllowedNetworkTypesBitmap(serial);
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
++            ((android.hardware.radio.V1_4.IRadio) mRadioProxy).getPreferredNetworkTypeBitmap(serial);
+         } else {
+-            mRadioProxy.getPreferredNetworkTypeBitmap(serial);
++            mRadioProxy.getPreferredNetworkType(serial);
+         }
+     }
+ 
+@@ -276,8 +282,10 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+             mNetworkProxy.getSignalStrength(serial);
+         } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_6)) {
+             ((android.hardware.radio.V1_6.IRadio) mRadioProxy).getSignalStrength_1_6(serial);
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
++            ((android.hardware.radio.V1_4.IRadio) mRadioProxy).getSignalStrength_1_4(serial);
+         } else {
+-            mRadioProxy.getSignalStrength_1_4(serial);
++            mRadioProxy.getSignalStrength(serial);
+         }
+     }
+ 
+@@ -390,8 +398,23 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+     public void setPreferredNetworkTypeBitmap(int serial, int networkTypesBitmask)
+             throws RemoteException {
+         if (isEmpty() || mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_6)) return;
+-        mRadioProxy.setPreferredNetworkTypeBitmap(serial,
+-                RILUtils.convertToHalRadioAccessFamily(networkTypesBitmask));
++        if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
++            ((android.hardware.radio.V1_4.IRadio) mRadioProxy).setPreferredNetworkTypeBitmap(
++                    serial, RILUtils.convertToHalRadioAccessFamily(networkTypesBitmask));
++        } else {
++            mRadioProxy.setPreferredNetworkType(serial,
++                    android.telephony.RadioAccessFamily.getNetworkTypeFromRaf(networkTypesBitmask));
++        }
++    }
++
++    public void setPreferredNetworkType(int serial, int networkType) throws RemoteException {
++        if (isEmpty() || mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) return;
++        mRadioProxy.setPreferredNetworkType(serial, networkType);
++    }
++
++    public void getPreferredNetworkType(int serial) throws RemoteException {
++        if (isEmpty() || mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) return;
++        mRadioProxy.getPreferredNetworkType(serial);
+     }
+ 
+     /**
+@@ -471,8 +494,11 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+         } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_5)) {
+             ((android.hardware.radio.V1_5.IRadio) mRadioProxy).setIndicationFilter_1_5(serial,
+                     filter & INDICATION_FILTERS_ALL_V1_5);
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_2)) {
++            ((android.hardware.radio.V1_2.IRadio) mRadioProxy).setIndicationFilter_1_2(serial,
++                    filter & INDICATION_FILTERS_ALL_V1_2);
+         } else {
+-            mRadioProxy.setIndicationFilter_1_2(serial, filter & INDICATION_FILTERS_ALL_V1_2);
++            mRadioProxy.setIndicationFilter(serial, filter & INDICATION_FILTERS_ALL_V1_0);
+         }
+     }
+ 
+@@ -505,11 +531,11 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+                     RILUtils.primitiveArrayToArrayList(thresholdsDlKbps),
+                     RILUtils.primitiveArrayToArrayList(thresholdsUlKbps),
+                     RILUtils.convertToHalAccessNetwork(ran));
+-        } else {
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_2)) {
+             if (ran == AccessNetworkConstants.AccessNetworkType.NGRAN) {
+                 throw new RuntimeException("NGRAN unsupported on IRadio version: " + mHalVersion);
+             }
+-            mRadioProxy.setLinkCapacityReportingCriteria(
++            ((android.hardware.radio.V1_2.IRadio) mRadioProxy).setLinkCapacityReportingCriteria(
+                     serial, hysteresisMs, hysteresisDlKbps, hysteresisUlKbps,
+                     RILUtils.primitiveArrayToArrayList(thresholdsDlKbps),
+                     RILUtils.primitiveArrayToArrayList(thresholdsUlKbps),
+@@ -610,14 +636,16 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+                                 RILUtils.convertToHalAccessNetwork(
+                                         signalThresholdInfo.getRadioAccessNetworkType()));
+             }
+-        } else {
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_2)) {
+             for (SignalThresholdInfo signalThresholdInfo : signalThresholdInfos) {
+-                mRadioProxy.setSignalStrengthReportingCriteria(serial,
+-                        signalThresholdInfo.getHysteresisMs(),
+-                        signalThresholdInfo.getHysteresisDb(),
+-                        RILUtils.primitiveArrayToArrayList(signalThresholdInfo.getThresholds()),
+-                        RILUtils.convertToHalAccessNetwork(
+-                                signalThresholdInfo.getRadioAccessNetworkType()));
++                ((android.hardware.radio.V1_2.IRadio) mRadioProxy)
++                        .setSignalStrengthReportingCriteria(serial,
++                                signalThresholdInfo.getHysteresisMs(),
++                                signalThresholdInfo.getHysteresisDb(),
++                                RILUtils.primitiveArrayToArrayList(
++                                        signalThresholdInfo.getThresholds()),
++                                RILUtils.convertToHalAccessNetwork(
++                                        signalThresholdInfo.getRadioAccessNetworkType()));
+             }
+         }
+     }
+@@ -655,8 +683,9 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+                     serial, !specifiers.isEmpty(), specifiers.stream()
+                             .map(RILUtils::convertToHalRadioAccessSpecifier15)
+                             .collect(Collectors.toCollection(ArrayList::new)));
+-        } else {
+-            mRadioProxy.setSystemSelectionChannels(serial, !specifiers.isEmpty(),
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_3)) {
++            ((android.hardware.radio.V1_3.IRadio) mRadioProxy).setSystemSelectionChannels(serial,
++                    !specifiers.isEmpty(),
+                     specifiers.stream()
+                             .map(RILUtils::convertToHalRadioAccessSpecifier11)
+                             .collect(Collectors.toCollection(ArrayList::new)));
+@@ -743,7 +772,17 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+                 }
+                 halRequest.specifiers.add(rasInHalFormat);
+             }
+-            mRadioProxy.startNetworkScan_1_4(serial, halRequest);
++            if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
++                ((android.hardware.radio.V1_4.IRadio) mRadioProxy).startNetworkScan_1_4(
++                        serial, halRequest);
++            } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_2)) {
++                ((android.hardware.radio.V1_2.IRadio) mRadioProxy).startNetworkScan_1_2(
++                        serial, halRequest);
++            } else {
++                AsyncResult.forMessage(result, null,
++                        CommandException.fromRilErrno(REQUEST_NOT_SUPPORTED));
++                result.sendToTarget();
++            }
+         }
+     }
+ 
+@@ -756,8 +795,8 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+         if (isEmpty()) return;
+         if (isAidl()) {
+             mNetworkProxy.stopNetworkScan(serial);
+-        } else {
+-            mRadioProxy.stopNetworkScan(serial);
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_1)) {
++            ((android.hardware.radio.V1_1.IRadio) mRadioProxy).stopNetworkScan(serial);
+         }
+     }
+ 
+diff --git a/src/java/com/android/internal/telephony/RadioResponse.java b/src/java/com/android/internal/telephony/RadioResponse.java
+index ada45ec..29cd128 100644
+--- a/src/java/com/android/internal/telephony/RadioResponse.java
++++ b/src/java/com/android/internal/telephony/RadioResponse.java
+@@ -101,7 +101,17 @@ public class RadioResponse extends IRadioResponse.Stub {
+      * @param cardStatus ICC card status as defined by CardStatus in types.hal
+      */
+     public void getIccCardStatusResponse(RadioResponseInfo responseInfo, CardStatus cardStatus) {
+-        responseNotSupported(responseInfo);
++        RILRequest rr = mRil.processResponse(responseInfo);
++
++        if (rr != null) {
++            IccCardStatus iccCardStatus = RILUtils.convertHalCardStatus(cardStatus);
++            iccCardStatus.mSlotPortMapping.mPhysicalSlotIndex = mRil.mPhoneId;
++            mRil.riljLog("getIccCardStatusResponse: from HIDL 1.0: " + iccCardStatus);
++            if (responseInfo.error == RadioError.NONE) {
++                sendMessageResponse(rr.mResult, iccCardStatus);
++            }
++            mRil.processResponseDone(rr, responseInfo, iccCardStatus);
++        }
+     }
+ 
+     /**
+@@ -110,7 +120,21 @@ public class RadioResponse extends IRadioResponse.Stub {
+      */
+     public void getIccCardStatusResponse_1_2(RadioResponseInfo responseInfo,
+             android.hardware.radio.V1_2.CardStatus cardStatus) {
+-        responseNotSupported(responseInfo);
++        RILRequest rr = mRil.processResponse(responseInfo);
++
++        if (rr != null) {
++            IccCardStatus iccCardStatus = RILUtils.convertHalCardStatus(cardStatus.base);
++            IccSlotPortMapping slotPortMapping = new IccSlotPortMapping();
++            slotPortMapping.mPhysicalSlotIndex = cardStatus.physicalSlotId;
++            iccCardStatus.mSlotPortMapping = slotPortMapping;
++            iccCardStatus.atr = cardStatus.atr;
++            iccCardStatus.iccid = cardStatus.iccid;
++            mRil.riljLog("getIccCardStatusResponse_1_2: from HIDL: " + iccCardStatus);
++            if (responseInfo.error == RadioError.NONE) {
++                sendMessageResponse(rr.mResult, iccCardStatus);
++            }
++            mRil.processResponseDone(rr, responseInfo, iccCardStatus);
++        }
+     }
+ 
+     /**
+@@ -206,7 +230,7 @@ public class RadioResponse extends IRadioResponse.Stub {
+      */
+     public void getCurrentCallsResponse(RadioResponseInfo responseInfo,
+             ArrayList<android.hardware.radio.V1_0.Call> calls) {
+-        responseNotSupported(responseInfo);
++        responseCurrentCalls(responseInfo, calls);
+     }
+ 
+     /**
+@@ -299,7 +323,7 @@ public class RadioResponse extends IRadioResponse.Stub {
+ 
+     public void getSignalStrengthResponse(RadioResponseInfo responseInfo,
+             android.hardware.radio.V1_0.SignalStrength sigStrength) {
+-        responseNotSupported(responseInfo);
++        responseSignalStrength(responseInfo, sigStrength);
+     }
+ 
+     /**
+@@ -308,7 +332,7 @@ public class RadioResponse extends IRadioResponse.Stub {
+      */
+     public void getSignalStrengthResponse_1_2(RadioResponseInfo responseInfo,
+             android.hardware.radio.V1_2.SignalStrength signalStrength) {
+-        responseNotSupported(responseInfo);
++        responseSignalStrength(responseInfo, signalStrength);
+     }
+ 
+     /**
+@@ -337,7 +361,14 @@ public class RadioResponse extends IRadioResponse.Stub {
+      */
+     public void getVoiceRegistrationStateResponse(RadioResponseInfo responseInfo,
+             VoiceRegStateResult voiceRegResponse) {
+-        responseNotSupported(responseInfo);
++        RILRequest rr = mRil.processResponse(responseInfo);
++
++        if (rr != null) {
++            if (responseInfo.error == RadioError.NONE) {
++                sendMessageResponse(rr.mResult, voiceRegResponse);
++            }
++            mRil.processResponseDone(rr, responseInfo, voiceRegResponse);
++        }
+     }
+ 
+     /**
+@@ -411,7 +442,14 @@ public class RadioResponse extends IRadioResponse.Stub {
+      */
+     public void getDataRegistrationStateResponse(RadioResponseInfo responseInfo,
+             DataRegStateResult dataRegResponse) {
+-        responseNotSupported(responseInfo);
++        RILRequest rr = mRil.processResponse(responseInfo);
++
++        if (rr != null) {
++            if (responseInfo.error == RadioError.NONE) {
++                sendMessageResponse(rr.mResult, dataRegResponse);
++            }
++            mRil.processResponseDone(rr, responseInfo, dataRegResponse);
++        }
+     }
+ 
+     /**
+@@ -421,7 +459,14 @@ public class RadioResponse extends IRadioResponse.Stub {
+      */
+     public void getDataRegistrationStateResponse_1_2(RadioResponseInfo responseInfo,
+             android.hardware.radio.V1_2.DataRegStateResult dataRegResponse) {
+-        responseNotSupported(responseInfo);
++        RILRequest rr = mRil.processResponse(responseInfo);
++
++        if (rr != null) {
++            if (responseInfo.error == RadioError.NONE) {
++                sendMessageResponse(rr.mResult, dataRegResponse);
++            }
++            mRil.processResponseDone(rr, responseInfo, dataRegResponse);
++        }
+     }
+ 
+     /**
+@@ -559,7 +604,7 @@ public class RadioResponse extends IRadioResponse.Stub {
+      */
+     public void setupDataCallResponse(RadioResponseInfo responseInfo,
+             android.hardware.radio.V1_0.SetupDataCallResult setupDataCallResult) {
+-        responseNotSupported(responseInfo);
++        responseSetupDataCall(responseInfo, setupDataCallResult);
+     }
+ 
+     /**
+@@ -875,7 +920,7 @@ public class RadioResponse extends IRadioResponse.Stub {
+      */
+     public void getDataCallListResponse(RadioResponseInfo responseInfo,
+             ArrayList<android.hardware.radio.V1_0.SetupDataCallResult> dataCallResultList) {
+-        responseNotSupported(responseInfo);
++        responseDataCallList(responseInfo, dataCallResultList);
+     }
+ 
+     /**
+@@ -970,7 +1015,7 @@ public class RadioResponse extends IRadioResponse.Stub {
+      * @param responseInfo Response info struct containing response type, serial no. and error
+      */
+     public void setPreferredNetworkTypeResponse(RadioResponseInfo responseInfo) {
+-        responseNotSupported(responseInfo);
++        responseVoid(responseInfo);
+     }
+ 
+     /**
+@@ -986,7 +1031,9 @@ public class RadioResponse extends IRadioResponse.Stub {
+      * @param nwType RadioPreferredNetworkType defined in types.hal
+      */
+     public void getPreferredNetworkTypeResponse(RadioResponseInfo responseInfo, int nwType) {
+-        responseNotSupported(responseInfo);
++        int bitmask = android.telephony.RadioAccessFamily.getRafFromNetworkType(nwType);
++        mRil.mAllowedNetworkTypesBitmask = bitmask;
++        responseInts(responseInfo, bitmask);
+     }
+ 
+     /**
+@@ -1305,7 +1352,7 @@ public class RadioResponse extends IRadioResponse.Stub {
+ 
+     public void getCellInfoListResponse(RadioResponseInfo responseInfo,
+             ArrayList<android.hardware.radio.V1_0.CellInfo> cellInfo) {
+-        responseNotSupported(responseInfo);
++        responseCellInfoList(responseInfo, cellInfo);
+     }
+ 
+     /**
+@@ -1314,7 +1361,7 @@ public class RadioResponse extends IRadioResponse.Stub {
+      */
+     public void getCellInfoListResponse_1_2(RadioResponseInfo responseInfo,
+             ArrayList<android.hardware.radio.V1_2.CellInfo> cellInfo) {
+-        responseNotSupported(responseInfo);
++        responseCellInfoList(responseInfo, cellInfo);
+     }
+ 
+     /**
+@@ -1605,7 +1652,15 @@ public class RadioResponse extends IRadioResponse.Stub {
+      *        if Length of allowed carriers list is 0, numAllowed = 0.
+      */
+     public void setAllowedCarriersResponse(RadioResponseInfo responseInfo, int numAllowed) {
+-        responseNotSupported(responseInfo);
++        int ret = TelephonyManager.SET_CARRIER_RESTRICTION_ERROR;
++        RILRequest rr = mRil.processResponse(responseInfo);
++        if (rr != null) {
++            if (responseInfo.error == RadioError.NONE) {
++                ret = TelephonyManager.SET_CARRIER_RESTRICTION_SUCCESS;
++                sendMessageResponse(rr.mResult, ret);
++            }
++            mRil.processResponseDone(rr, responseInfo, ret);
++        }
+     }
+ 
+     /**
+@@ -1633,7 +1688,21 @@ public class RadioResponse extends IRadioResponse.Stub {
+      */
+     public void getAllowedCarriersResponse(RadioResponseInfo responseInfo, boolean allAllowed,
+             CarrierRestrictions carriers) {
+-        responseNotSupported(responseInfo);
++        RILRequest rr = mRil.processResponse(responseInfo);
++        if (rr == null) {
++            return;
++        }
++        CarrierRestrictionRules ret = CarrierRestrictionRules.newBuilder()
++                .setAllowedCarriers(RILUtils.convertHalCarrierList(carriers.allowedCarriers))
++                .setExcludedCarriers(RILUtils.convertHalCarrierList(carriers.excludedCarriers))
++                .setDefaultCarrierRestriction(allAllowed
++                        ? CarrierRestrictionRules.CARRIER_RESTRICTION_DEFAULT_ALLOWED
++                        : CarrierRestrictionRules.CARRIER_RESTRICTION_DEFAULT_NOT_ALLOWED)
++                .build();
++        if (responseInfo.error == RadioError.NONE) {
++            sendMessageResponse(rr.mResult, ret);
++        }
++        mRil.processResponseDone(rr, responseInfo, ret);
+     }
+ 
+     /**
+@@ -1706,7 +1775,7 @@ public class RadioResponse extends IRadioResponse.Stub {
+      * @param responseInfo Response info struct containing response type, serial no. and error
+      */
+     public void setSimCardPowerResponse(RadioResponseInfo responseInfo) {
+-        responseNotSupported(responseInfo);
++        responseVoid(responseInfo);
+     }
+ 
+     /**
+@@ -1974,7 +2043,7 @@ public class RadioResponse extends IRadioResponse.Stub {
+     }
+ 
+     private void responseCurrentCalls(RadioResponseInfo responseInfo,
+-            ArrayList<android.hardware.radio.V1_2.Call> calls) {
++            ArrayList<? extends Object> calls) {
+         RILRequest rr = mRil.processResponse(responseInfo);
+ 
+         if (rr != null) {
+@@ -2209,7 +2278,7 @@ public class RadioResponse extends IRadioResponse.Stub {
+ 
+     private void responseSignalStrength(
+             RadioResponseInfo responseInfo,
+-            android.hardware.radio.V1_4.SignalStrength signalStrength) {
++            Object signalStrength) {
+         RILRequest rr = mRil.processResponse(responseInfo);
+ 
+         if (rr != null) {
+diff --git a/src/java/com/android/internal/telephony/RadioServiceProxy.java b/src/java/com/android/internal/telephony/RadioServiceProxy.java
+index 02fc751..432dca8 100644
+--- a/src/java/com/android/internal/telephony/RadioServiceProxy.java
++++ b/src/java/com/android/internal/telephony/RadioServiceProxy.java
+@@ -25,7 +25,7 @@ import android.os.RemoteException;
+ public abstract class RadioServiceProxy {
+     boolean mIsAidl;
+     HalVersion mHalVersion = RIL.RADIO_HAL_VERSION_UNKNOWN;
+-    volatile android.hardware.radio.V1_4.IRadio mRadioProxy = null;
++    volatile android.hardware.radio.V1_0.IRadio mRadioProxy = null;
+ 
+     /**
+      * Whether RadioServiceProxy is an AIDL or HIDL implementation
+@@ -40,7 +40,7 @@ public abstract class RadioServiceProxy {
+      * @param halVersion Radio HAL version
+      * @param radio      IRadio implementation
+      */
+-    public void setHidl(HalVersion halVersion, android.hardware.radio.V1_4.IRadio radio) {
++    public void setHidl(HalVersion halVersion, android.hardware.radio.V1_0.IRadio radio) {
+         mHalVersion = halVersion;
+         mRadioProxy = radio;
+         mIsAidl = false;
+@@ -50,7 +50,7 @@ public abstract class RadioServiceProxy {
+      * Get the HIDL implementation of RadioServiceProxy
+      * @return IRadio implementation
+      */
+-    public android.hardware.radio.V1_4.IRadio getHidl() {
++    public android.hardware.radio.V1_0.IRadio getHidl() {
+         return mRadioProxy;
+     }
+ 
+diff --git a/src/java/com/android/internal/telephony/RadioSimProxy.java b/src/java/com/android/internal/telephony/RadioSimProxy.java
+index 9316ea4..9192aea 100644
+--- a/src/java/com/android/internal/telephony/RadioSimProxy.java
++++ b/src/java/com/android/internal/telephony/RadioSimProxy.java
+@@ -158,8 +158,10 @@ public class RadioSimProxy extends RadioServiceProxy {
+         if (isEmpty()) return;
+         if (isAidl()) {
+             mSimProxy.getAllowedCarriers(serial);
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
++            ((android.hardware.radio.V1_4.IRadio) mRadioProxy).getAllowedCarriers_1_4(serial);
+         } else {
+-            mRadioProxy.getAllowedCarriers_1_4(serial);
++            mRadioProxy.getAllowedCarriers(serial);
+         }
+     }
+ 
+@@ -555,7 +557,7 @@ public class RadioSimProxy extends RadioServiceProxy {
+                     RILUtils.convertToHalSimLockMultiSimPolicyAidl(
+                             carrierRestrictionRules.getMultiSimPolicy()));
+             Rlog.d(TAG, "RadioSimProxy setAllowedCarriers params = " + carrierRestrictions);
+-        } else {
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
+             // Prepare structure with allowed list, excluded list and priority
+             android.hardware.radio.V1_4.CarrierRestrictionsWithPriority carrierRestrictions =
+                     new android.hardware.radio.V1_4.CarrierRestrictionsWithPriority();
+@@ -566,9 +568,19 @@ public class RadioSimProxy extends RadioServiceProxy {
+             carrierRestrictions.allowedCarriersPrioritized =
+                     (carrierRestrictionRules.getDefaultCarrierRestriction()
+                             == CarrierRestrictionRules.CARRIER_RESTRICTION_DEFAULT_NOT_ALLOWED);
+-            mRadioProxy.setAllowedCarriers_1_4(serial, carrierRestrictions,
++            ((android.hardware.radio.V1_4.IRadio) mRadioProxy).setAllowedCarriers_1_4(
++                    serial, carrierRestrictions,
+                     RILUtils.convertToHalSimLockMultiSimPolicy(
+                             carrierRestrictionRules.getMultiSimPolicy()));
++        } else {
++            android.hardware.radio.V1_0.CarrierRestrictions carrierRestrictions =
++                    new android.hardware.radio.V1_0.CarrierRestrictions();
++            carrierRestrictions.allowedCarriers = RILUtils.convertToHalCarrierRestrictionList(
++                    carrierRestrictionRules.getAllowedCarriers());
++            carrierRestrictions.excludedCarriers = RILUtils.convertToHalCarrierRestrictionList(
++                    carrierRestrictionRules.getExcludedCarriers());
++            mRadioProxy.setAllowedCarriers(serial,
++                    carrierRestrictionRules.isAllCarriersAllowed(), carrierRestrictions);
+         }
+     }
+ 
+@@ -610,7 +622,7 @@ public class RadioSimProxy extends RadioServiceProxy {
+ 
+             ((android.hardware.radio.V1_6.IRadio) mRadioProxy).setCarrierInfoForImsiEncryption_1_6(
+                     serial, halImsiInfo);
+-        } else {
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_1)) {
+             android.hardware.radio.V1_1.ImsiEncryptionInfo halImsiInfo =
+                     new android.hardware.radio.V1_1.ImsiEncryptionInfo();
+             halImsiInfo.mnc = imsiEncryptionInfo.getMnc();
+@@ -623,7 +635,8 @@ public class RadioSimProxy extends RadioServiceProxy {
+                 halImsiInfo.carrierKey.add(Byte.valueOf(b));
+             }
+ 
+-            mRadioProxy.setCarrierInfoForImsiEncryption(serial, halImsiInfo);
++            ((android.hardware.radio.V1_1.IRadio) mRadioProxy).setCarrierInfoForImsiEncryption(
++                    serial, halImsiInfo);
+         }
+     }
+ 
+@@ -677,8 +690,10 @@ public class RadioSimProxy extends RadioServiceProxy {
+             mSimProxy.setSimCardPower(serial, state);
+         } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_6)) {
+             ((android.hardware.radio.V1_6.IRadio) mRadioProxy).setSimCardPower_1_6(serial, state);
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_1)) {
++            ((android.hardware.radio.V1_1.IRadio) mRadioProxy).setSimCardPower_1_1(serial, state);
+         } else {
+-            mRadioProxy.setSimCardPower_1_1(serial, state);
++            mRadioProxy.setSimCardPower(serial, state == 1);
+         }
+     }
+ 
+diff --git a/src/java/com/android/internal/telephony/RadioVoiceProxy.java b/src/java/com/android/internal/telephony/RadioVoiceProxy.java
+index d85017b..d1fec0c 100644
+--- a/src/java/com/android/internal/telephony/RadioVoiceProxy.java
++++ b/src/java/com/android/internal/telephony/RadioVoiceProxy.java
+@@ -178,8 +178,8 @@ public class RadioVoiceProxy extends RadioServiceProxy {
+                     hasKnownUserIntentEmergency,
+                     emergencyNumberInfo.getEmergencyNumberSourceBitmask()
+                             == EmergencyNumber.EMERGENCY_NUMBER_SOURCE_TEST);
+-        } else {
+-            mRadioProxy.emergencyDial(serial,
++        } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
++            ((android.hardware.radio.V1_4.IRadio) mRadioProxy).emergencyDial(serial,
+                     RILUtils.convertToHalDial(address, clirMode, uusInfo),
+                     emergencyNumberInfo.getEmergencyServiceCategoryBitmaskInternalDial(),
+                     emergencyNumberInfo.getEmergencyUrns() != null
+diff --git a/src/java/com/android/internal/telephony/uicc/UiccSlot.java b/src/java/com/android/internal/telephony/uicc/UiccSlot.java
+index d986c93..48680fc 100644
+--- a/src/java/com/android/internal/telephony/uicc/UiccSlot.java
++++ b/src/java/com/android/internal/telephony/uicc/UiccSlot.java
+@@ -660,9 +660,11 @@ public class UiccSlot extends Handler {
+     }
+ 
+     private Map<Integer, String> getPrintableIccIds() {
+-        Map<Integer, String> printableIccIds = mIccIds.entrySet().stream()
+-                .collect(Collectors.toMap(Map.Entry::getKey,
+-                        e -> SubscriptionInfo.getPrintableId(e.getValue())));
++        Map<Integer, String> printableIccIds = new HashMap<>();
++        for (Map.Entry<Integer, String> entry : mIccIds.entrySet()) {
++            printableIccIds.put(entry.getKey(),
++                    SubscriptionInfo.getPrintableId(entry.getValue()));
++        }
+         return printableIccIds;
+     }
  

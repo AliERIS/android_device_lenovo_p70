@@ -197,6 +197,7 @@ PRODUCT_PACKAGES += \
     libshim_camera \
     libshim_gui \
     libshim_icu58 \
+    libshim_logwrap \
     libshim_mnl \
     libshim_sensor \
     libskia
@@ -232,7 +233,6 @@ DEVICE_PACKAGE_OVERLAYS := $(LOCAL_PATH)/overlay
 
 # default.prop
 PRODUCT_DEFAULT_PROPERTY_OVERRIDES += \
-    ro.adb.secure=0 \
     camera.disable_zsl_mode=1 \
     dalvik.vm.dex2oat-Xms=64m \
     dalvik.vm.dex2oat-Xmx=512m \

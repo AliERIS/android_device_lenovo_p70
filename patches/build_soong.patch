@@ -1,5 +1,5 @@
 diff --git a/cmd/soong_build/main.go b/cmd/soong_build/main.go
-index d64010e..398d586 100644
+index 6642023..210ae34 100644
 --- a/cmd/soong_build/main.go
 +++ b/cmd/soong_build/main.go
 @@ -21,6 +21,8 @@ import (
@@ -11,13 +11,26 @@ index d64010e..398d586 100644
  	"strings"
  	"time"
  
-@@ -50,6 +52,9 @@ var (
- )
+@@ -57,6 +59,9 @@ type ConfigCache struct {
+ }
  
  func init() {
-+	debug.SetGCPercent(10)
++	debug.SetGCPercent(15)
 +	debug.SetMemoryLimit(6 << 30)
-+	runtime.GOMAXPROCS(1)
++	runtime.GOMAXPROCS(2)
  	// Flags that make sense in every mode
  	flag.StringVar(&topDir, "top", "", "Top directory of the Android source tree")
  	flag.StringVar(&cmdlineArgs.SoongOutDir, "soong_out", "", "Soong output directory (usually $TOP/out/soong)")
+diff --git a/fsgen/prebuilt_etc_modules_gen.go b/fsgen/prebuilt_etc_modules_gen.go
+index e4bb07c..2e1de82 100644
+--- a/fsgen/prebuilt_etc_modules_gen.go
++++ b/fsgen/prebuilt_etc_modules_gen.go
+@@ -202,8 +202,6 @@ var (
+ 		"first_stage_ramdisk": etc.PrebuiltFirstStageRamdiskFactory,
+ 		"fonts":               etc.PrebuiltFontFactory,
+ 		"framework":           etc.PrebuiltFrameworkFactory,
+-		"lib":                 etc.PrebuiltRenderScriptBitcodeFactory,
+-		"lib64":               etc.PrebuiltRenderScriptBitcodeFactory,
+ 		"lib/rfsa":            etc.PrebuiltRFSAFactory,
+ 		"media":               etc.PrebuiltMediaFactory,
+ 		"odm":                 etc.PrebuiltOdmFactory,

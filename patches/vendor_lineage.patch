@@ -1,5 +1,5 @@
 diff --git a/build/soong/Android.bp b/build/soong/Android.bp
-index af0511b..64aa896 100644
+index 5536232..3eb9b40 100644
 --- a/build/soong/Android.bp
 +++ b/build/soong/Android.bp
 @@ -21,7 +21,7 @@ lineage_generator {
@@ -11,3 +11,52 @@ index af0511b..64aa896 100644
  
      // Directories that can be imported by a cc_* module generated_headers property
      export_include_dirs: [
+@@ -104,3 +104,20 @@ cc_library_headers {
+     name: "prebuilt_kernel_headers",
+     defaults: ["prebuilt_kernel_header_defaults"],
+ }
++
++soong_config_module_type {
++    name: "target_shim_libs",
++    module_type: "cc_defaults",
++    config_namespace: "lineageGlobalVars",
++    value_variables: ["target_ld_shim_libs"],
++    properties: ["cppflags"],
++}
++
++target_shim_libs {
++    name: "shim_libs_defaults",
++    soong_config_variables: {
++        target_ld_shim_libs: {
++            cppflags: ["-DLD_SHIM_LIBS=\"%s\""],
++        },
++    },
++}
+diff --git a/config/BoardConfigSoong.mk b/config/BoardConfigSoong.mk
+index ee0764a..a647086 100644
+--- a/config/BoardConfigSoong.mk
++++ b/config/BoardConfigSoong.mk
+@@ -99,3 +99,10 @@ ifneq ($(TARGET_INIT_VENDOR_LIB),)
+     $(warning TARGET_INIT_VENDOR_LIB is deprecated, please migrate to soong_config_set,libinit,vendor_init_lib)
+     $(call soong_config_set,libinit,vendor_init_lib,$(TARGET_INIT_VENDOR_LIB))
+ endif
++
++# Shim libs
++ifneq ($(TARGET_LD_SHIM_LIBS),)
++    _shim_empty :=
++    _shim_space := $(_shim_empty) $(_shim_empty)
++    $(call soong_config_set,lineageGlobalVars,target_ld_shim_libs,$(subst $(_shim_space),:,$(strip $(TARGET_LD_SHIM_LIBS))))
++endif
+diff --git a/config/common.mk b/config/common.mk
+index 5265427..79d72a0 100644
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -116,7 +116,7 @@ PRODUCT_RESTRICT_VENDOR_FILES := false
+ 
+ ifneq ($(TARGET_DISABLE_EPPE),true)
+ # Require all requested packages to exist
+-$(call enforce-product-packages-exist-internal,$(wildcard device/*/$(LINEAGE_BUILD)/$(TARGET_PRODUCT).mk),product_manifest.xml rild Calendar Launcher3 Launcher3Go Launcher3QuickStep Launcher3QuickStepGo android.hidl.memory@1.0-impl.vendor vndk_apex_snapshot_package)
++$(call enforce-product-packages-exist-internal,$(wildcard device/*/$(LINEAGE_BUILD)/$(TARGET_PRODUCT).mk),product_manifest.xml rild libreference-ril Calendar Launcher3 Launcher3Go Launcher3QuickStep Launcher3QuickStepGo android.hidl.memory@1.0-impl.vendor vndk_apex_snapshot_package)
+ endif
+ 
+ # Bootanimation

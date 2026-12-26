@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-LOS_ROOT="${1:-los21}"
+LOS_ROOT="${1:-los22}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ ! -d "$LOS_ROOT/.repo" ]]; then
   echo "HATA: '$LOS_ROOT' geçerli bir LineageOS repo kökü değil (.repo bulunamadı)." >&2
-  echo "Kullanım: $0 [los21_yolu] [--reverse]" >&2
+  echo "Kullanım: $0 [los22_yolu] [--reverse]" >&2
   exit 1
 fi
 

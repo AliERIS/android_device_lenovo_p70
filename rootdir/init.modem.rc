@@ -56,12 +56,14 @@ service ccci_fsd /system/bin/ccci_fsd 0
     user root
     group radio system
     class core
+    disabled
     oneshot
 
 service ccci_mdinit /system/bin/ccci_mdinit 0
     user root
     group radio system
     class core
+    disabled
     oneshot
 
 service pppd_gprs /system/bin/pppd_dt /dev/ttyACM0 debug noauth refuse-eap usepeerdns nodetach
