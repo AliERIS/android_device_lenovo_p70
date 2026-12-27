@@ -28,3 +28,39 @@ allow ged_srv surfaceflinger:binder call;
 # binder_use(init) # Disallowed by Android 11 neverallow (* init:binder *)
 binder_use(ged_srv)
 
+allow {
+    appdomain
+    -isolated_app
+    -ephemeral_app
+    bootanim
+    cameraserver
+    gas_srv
+    ged_srv
+    guiext-server
+    hal_camera_default
+    mediacodec
+    mediaserver
+    pq
+    surfaceflinger
+    system_server
+    zygote
+} proc_ged:file { open read ioctl getattr };
+
+allowxperm {
+    appdomain
+    -isolated_app
+    -ephemeral_app
+    bootanim
+    cameraserver
+    gas_srv
+    ged_srv
+    guiext-server
+    hal_camera_default
+    mediacodec
+    mediaserver
+    pq
+    surfaceflinger
+    system_server
+    zygote
+} proc_ged:file ioctl { 0x6700 0x6701 0x6702 0x6703 0x6704 0x6705 0x6706 0x6707 0x6708 };
+

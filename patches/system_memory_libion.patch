@@ -1,0 +1,12 @@
+diff --git a/ion.c b/ion.c
+index cce583a..abc1e18 100644
+--- a/ion.c
++++ b/ion.c
+@@ -111,6 +111,7 @@ int ion_alloc(int fd, size_t len, size_t align, unsigned int heap_mask, unsigned
+ }
+ 
+ int ion_free(int fd, ion_user_handle_t handle) {
++    if (!handle) return 0;
+     struct ion_handle_data data = {
+         .handle = handle,
+     };

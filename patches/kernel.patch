@@ -1,91 +1,259 @@
-diff --git a/drivers/misc/mediatek/gpu/gpu_mali/mali_midgard/mali-r7p0_v2/drivers/gpu/arm/midgard/mali_kbase_mmu.c b/drivers/misc/mediatek/gpu/gpu_mali/mali_midgard/mali-r7p0_v2/drivers/gpu/arm/midgard/mali_kbase_mmu.c
-index cec7dc29..2a757b76 100755
---- a/drivers/misc/mediatek/gpu/gpu_mali/mali_midgard/mali-r7p0_v2/drivers/gpu/arm/midgard/mali_kbase_mmu.c
-+++ b/drivers/misc/mediatek/gpu/gpu_mali/mali_midgard/mali-r7p0_v2/drivers/gpu/arm/midgard/mali_kbase_mmu.c
-@@ -783,6 +783,7 @@ int kbase_mmu_teardown_pages(struct kbase_context *kctx, u64 vpfn, size_t nr)
- 	phys_addr_t pgd;
- 	u64 *pgd_page;
- 	struct kbase_device *kbdev;
-+	u64 requested_vpfn = vpfn;
- 	size_t requested_nr = nr;
- 	struct kbase_mmu_mode const *mmu_mode;
+diff --git a/drivers/misc/mediatek/gpu/ged/src/ged_main.c b/drivers/misc/mediatek/gpu/ged/src/ged_main.c
+index 87d32425..86f9e52f 100644
+--- a/drivers/misc/mediatek/gpu/ged/src/ged_main.c
++++ b/drivers/misc/mediatek/gpu/ged/src/ged_main.c
+@@ -43,7 +43,6 @@
  
-@@ -835,7 +836,7 @@ int kbase_mmu_teardown_pages(struct kbase_context *kctx, u64 vpfn, size_t nr)
- 		kunmap(p);
- 	}
+ #define GED_IOCTL_PARAM_BUF_SIZE 0x3000 //12KB
  
--	kbase_mmu_flush(kctx, vpfn, requested_nr);
-+	kbase_mmu_flush(kctx, requested_vpfn, requested_nr);
- 	return 0;
- }
+-#ifdef GED_DEBUG
+ #define GED_LOG_BUF_COMMON_HWC "HWC"
+ static GED_LOG_BUF_HANDLE ghLogBuf_HWC = 0;
+ #define GED_LOG_BUF_COMMON_FENCE "FENCE"
+@@ -51,7 +50,6 @@ static GED_LOG_BUF_HANDLE ghLogBuf_FENCE = 0;
+ #define GED_LOG_BUF_COMMON_GLES "GLES"
+ static GED_LOG_BUF_HANDLE ghLogBuf_GLES = 0;
+ GED_LOG_BUF_HANDLE ghLogBuf_GED = 0;
+-#endif
  
-@@ -857,6 +858,7 @@ int kbase_mmu_update_pages(struct kbase_context *kctx, u64 vpfn, phys_addr_t *ph
- {
- 	phys_addr_t pgd;
- 	u64 *pgd_page;
-+	u64 requested_vpfn = vpfn;
- 	size_t requested_nr = nr;
- 	struct kbase_mmu_mode const *mmu_mode;
  
-@@ -909,7 +911,7 @@ int kbase_mmu_update_pages(struct kbase_context *kctx, u64 vpfn, phys_addr_t *ph
- 		kunmap(pfn_to_page(PFN_DOWN(pgd)));
- 	}
+ GED_LOG_BUF_HANDLE ghLogBuf_DVFS = 0;
+@@ -273,7 +271,6 @@ static void ged_exit(void)
+ 	ghLogBuf_DVFS = 0;
+ 	ghLogBuf_ged_srv = 0;
+ #endif   
+-#ifdef GED_DEBUG
+ 	ged_log_buf_free(ghLogBuf_GED);
+ 	ghLogBuf_GED = 0;
+ 	ged_log_buf_free(ghLogBuf_GLES);
+@@ -282,7 +279,6 @@ static void ged_exit(void)
+ 	ghLogBuf_FENCE = 0;
+ 	ged_log_buf_free(ghLogBuf_HWC);
+ 	ghLogBuf_HWC = 0;
+-#endif
  
--	kbase_mmu_flush(kctx, vpfn, requested_nr);
-+	kbase_mmu_flush(kctx, requested_vpfn, requested_nr);
+ 	ged_dvfs_system_exit();
  
- 	return 0;
- }
-diff --git a/fs/pnode.c b/fs/pnode.c
-index 3846761a..da06a012 100644
---- a/fs/pnode.c
-+++ b/fs/pnode.c
-@@ -409,11 +409,11 @@ static struct mount *next_descendent(struct mount *root, struct mount *cur)
- {
- 	if (!IS_MNT_NEW(cur) && !list_empty(&cur->mnt_slave_list))
- 		return first_slave(cur);
--	do {
-+	while (cur != root && cur->mnt_master) {
- 		if (cur->mnt_slave.next != &cur->mnt_master->mnt_slave_list)
- 			return next_slave(cur);
- 		cur = cur->mnt_master;
--	} while (cur != root);
+@@ -374,6 +370,11 @@ static int ged_init(void)
+ 	ghLogBuf_FENCE = ged_log_buf_alloc(256, 128 * 256, GED_LOG_BUF_TYPE_RINGBUFFER, GED_LOG_BUF_COMMON_FENCE, NULL);
+ 	ghLogBuf_GLES = ged_log_buf_alloc(160, 128 * 160, GED_LOG_BUF_TYPE_RINGBUFFER, GED_LOG_BUF_COMMON_GLES, NULL);
+ 	ghLogBuf_GED = ged_log_buf_alloc(32, 64 * 32, GED_LOG_BUF_TYPE_RINGBUFFER, "GED internal", NULL);
++#else
++	ghLogBuf_HWC = ged_log_buf_alloc(64, 128 * 64, GED_LOG_BUF_TYPE_RINGBUFFER, GED_LOG_BUF_COMMON_HWC, NULL);
++	ghLogBuf_FENCE = ged_log_buf_alloc(32, 128 * 32, GED_LOG_BUF_TYPE_RINGBUFFER, GED_LOG_BUF_COMMON_FENCE, NULL);
++	ghLogBuf_GLES = ged_log_buf_alloc(32, 128 * 32, GED_LOG_BUF_TYPE_RINGBUFFER, GED_LOG_BUF_COMMON_GLES, NULL);
++	ghLogBuf_GED = ged_log_buf_alloc(16, 64 * 16, GED_LOG_BUF_TYPE_RINGBUFFER, "GED internal", NULL);
+ #endif
+ 
+ #ifdef GED_DVFS_DEBUG_BUF
+diff --git a/drivers/misc/mediatek/gpu/gpu_mali/mali_midgard/mali-r7p0_v2/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_jm_hw.c b/drivers/misc/mediatek/gpu/gpu_mali/mali_midgard/mali-r7p0_v2/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_jm_hw.c
+index a4b0c26c..e0eb1dcd 100755
+--- a/drivers/misc/mediatek/gpu/gpu_mali/mali_midgard/mali-r7p0_v2/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_jm_hw.c
++++ b/drivers/misc/mediatek/gpu/gpu_mali/mali_midgard/mali-r7p0_v2/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_jm_hw.c
+@@ -315,6 +315,17 @@ void kbase_job_done(struct kbase_device *kbdev, u32 done)
+ 							kbase_exception_name
+ 							(kbdev,
+ 							completion_code));
++#if KBASE_GPU_RESET_EN
++					if (completion_code ==
++						BASE_JD_EVENT_JOB_READ_FAULT &&
++						kbase_prepare_to_reset_gpu_locked(
++							kbdev)) {
++						dev_err(kbdev->dev,
++							"Issuing GPU soft-reset after slot %d fault 0x%08x\n",
++							i, completion_code);
++						kbase_reset_gpu_locked(kbdev);
++					}
++#endif
+ 				}
+ 
+ 				kbase_gpu_irq_evict(kbdev, i);
+diff --git a/drivers/power/mediatek/battery_common.c b/drivers/power/mediatek/battery_common.c
+index 762f4563..e373edcb 100644
+--- a/drivers/power/mediatek/battery_common.c
++++ b/drivers/power/mediatek/battery_common.c
+@@ -283,6 +283,7 @@ static enum power_supply_property battery_props[] = {
+ 	POWER_SUPPLY_PROP_CAPACITY,
+ 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
+ 	/* Add for Battery Service */
++	POWER_SUPPLY_PROP_TEMP,
+ 	POWER_SUPPLY_PROP_batt_vol,
+ 	POWER_SUPPLY_PROP_batt_temp,
+ 	/* Add for EM */
+@@ -592,12 +593,13 @@ static int battery_get_property(struct power_supply *psy,
+ 		// for AOSP 6.0
+ 		val->intval = data->BAT_batt_vol; /* uV */
+ 		break;
+-	case POWER_SUPPLY_PROP_batt_vol:
+-		val->intval = data->BAT_batt_vol;
+-		break;
++	case POWER_SUPPLY_PROP_TEMP:
+ 	case POWER_SUPPLY_PROP_batt_temp:
+ 		val->intval = data->BAT_batt_temp;
+ 		break;
++	case POWER_SUPPLY_PROP_batt_vol:
++		val->intval = data->BAT_batt_vol;
++		break;
+ 	case POWER_SUPPLY_PROP_TemperatureR:
+ 		val->intval = data->BAT_TemperatureR;
+ 		break;
+diff --git a/drivers/staging/android/ion/ion.c b/drivers/staging/android/ion/ion.c
+index e692d5b0..ea69f05c 100644
+--- a/drivers/staging/android/ion/ion.c
++++ b/drivers/staging/android/ion/ion.c
+@@ -1525,7 +1525,8 @@ static long ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
+ 		handle = ion_handle_get_by_id(client, data.handle.handle);
+ 		if (IS_ERR(handle)) {
+                         ret = PTR_ERR(handle);
+-                        IONMSG("ION_IOC_FREE handle is invalid. handle = %d, ret = %d.\n", data.handle.handle, ret);
++                        if (data.handle.handle != 0)
++                                IONMSG("ION_IOC_FREE handle is invalid. handle = %d, ret = %d.\n", data.handle.handle, ret);
+ 			return ret;
+                 }
+ 		__ion_free(client, handle, 0);
+diff --git a/fs/aio.c b/fs/aio.c
+index 9798d4ed..22cd7fd4 100644
+--- a/fs/aio.c
++++ b/fs/aio.c
+@@ -92,6 +92,10 @@ struct kioctx {
+ 		atomic_t	reqs_active;
+ 	} ____cacheline_aligned_in_smp;
+ 
++	struct {
++		atomic_t	reqs_available;
++	} ____cacheline_aligned_in_smp;
++
+ 	struct {
+ 		spinlock_t	ctx_lock;
+ 		struct list_head active_reqs;	/* used for cancellation */
+@@ -104,6 +108,7 @@ struct kioctx {
+ 
+ 	struct {
+ 		unsigned	tail;
++		unsigned	completed_events;
+ 		spinlock_t	completion_lock;
+ 	} ____cacheline_aligned_in_smp;
+ 
+@@ -373,6 +378,8 @@ static struct kioctx *ioctx_alloc(unsigned nr_events)
+ 	if (aio_setup_ring(ctx) < 0)
+ 		goto out_freectx;
+ 
++	atomic_set(&ctx->reqs_available, ctx->nr_events - 1);
++
+ 	/* limit the number of system wide aios */
+ 	spin_lock(&aio_nr_lock);
+ 	if (aio_nr + nr_events > aio_max_nr ||
+@@ -509,26 +516,61 @@ void exit_aio(struct mm_struct *mm)
+  * This prevents races between the aio code path referencing the
+  * req (after submitting it) and aio_complete() freeing the req.
+  */
++/* Must be called with ctx->completion_lock held */
++static void refill_reqs_available_locked(struct kioctx *ctx, unsigned head,
++					 unsigned tail)
++{
++	unsigned events_in_ring, completed;
++
++	if (unlikely(head >= ctx->nr_events))
++		return;
++
++	events_in_ring = (tail >= head) ? (tail - head) :
++		(ctx->nr_events - head + tail);
++	completed = ctx->completed_events;
++	if (completed > events_in_ring) {
++		unsigned avail = completed - events_in_ring;
++
++		ctx->completed_events -= avail;
++		atomic_add(avail, &ctx->reqs_available);
 +	}
++}
++
++static void refill_reqs_available(struct kioctx *ctx)
++{
++	unsigned long flags;
++	struct aio_ring *ring;
++	unsigned head;
++
++	spin_lock_irqsave(&ctx->completion_lock, flags);
++	ring = kmap_atomic(ctx->ring_pages[0]);
++	head = ring->head;
++	kunmap_atomic(ring);
++	refill_reqs_available_locked(ctx, head, ctx->tail);
++	spin_unlock_irqrestore(&ctx->completion_lock, flags);
++}
++
+ static inline struct kiocb *aio_get_req(struct kioctx *ctx)
+ {
+ 	struct kiocb *req;
+ 
+-	if (atomic_read(&ctx->reqs_active) >= ctx->nr_events)
+-		return NULL;
+-
+-	if (atomic_inc_return(&ctx->reqs_active) > ctx->nr_events - 1)
+-		goto out_put;
++	if (atomic_dec_if_positive(&ctx->reqs_available) < 0) {
++		refill_reqs_available(ctx);
++		if (atomic_dec_if_positive(&ctx->reqs_available) < 0)
++			return NULL;
++	}
+ 
+ 	req = kmem_cache_alloc(kiocb_cachep, GFP_KERNEL|__GFP_ZERO);
+ 	if (unlikely(!req))
+ 		goto out_put;
+ 
++	atomic_inc(&ctx->reqs_active);
+ 	atomic_set(&req->ki_users, 2);
+ 	req->ki_ctx = ctx;
+ 
+ 	return req;
+ out_put:
+-	atomic_dec(&ctx->reqs_active);
++	atomic_inc(&ctx->reqs_available);
  	return NULL;
  }
  
-diff --git a/fs/proc/fd.c b/fs/proc/fd.c
-index d7a4a28e..029814fb 100644
---- a/fs/proc/fd.c
-+++ b/fs/proc/fd.c
-@@ -302,11 +302,17 @@ static struct dentry *proc_lookupfd(struct inode *dir, struct dentry *dentry,
-  */
- int proc_fd_permission(struct inode *inode, int mask)
- {
-+	struct task_struct *p;
- 	int rv = generic_permission(inode, mask);
- 	if (rv == 0)
- 		return 0;
--	if (task_pid(current) == proc_pid(inode))
-+
-+	rcu_read_lock();
-+	p = pid_task(proc_pid(inode), PIDTYPE_PID);
-+	if (p && same_thread_group(p, current))
- 		rv = 0;
-+	rcu_read_unlock();
-+
- 	return rv;
- }
+@@ -617,6 +659,7 @@ void aio_complete(struct kiocb *iocb, long res, long res2)
+ 	 */
+ 	if (unlikely(xchg(&iocb->ki_cancel,
+ 			  KIOCB_CANCELLED) == KIOCB_CANCELLED)) {
++		atomic_inc(&ctx->reqs_available);
+ 		atomic_dec(&ctx->reqs_active);
+ 		/* Still need the wake_up in case free_ioctx is waiting */
+ 		goto put_rq;
+@@ -656,6 +699,7 @@ void aio_complete(struct kiocb *iocb, long res, long res2)
+ 	smp_wmb();	/* make event visible before updating tail */
  
-diff --git a/kernel/sched/cpuacct.c b/kernel/sched/cpuacct.c
-index dbb7e2cd..2e4d5051 100644
---- a/kernel/sched/cpuacct.c
-+++ b/kernel/sched/cpuacct.c
-@@ -290,6 +290,7 @@ struct cgroup_subsys cpuacct_subsys = {
- 	.name		= "cpuacct",
- 	.css_alloc	= cpuacct_css_alloc,
- 	.css_free	= cpuacct_css_free,
-+	.allow_attach	= subsys_cgroup_allow_attach,
- 	.subsys_id	= cpuacct_subsys_id,
- 	.base_cftypes	= files,
- 	.early_init	= 1,
+ 	ctx->tail = tail;
++	ctx->completed_events++;
+ 
+ 	ring = kmap_atomic(ctx->ring_pages[0]);
+ 	ring->tail = tail;
+@@ -751,10 +795,17 @@ static long aio_read_events_ring(struct kioctx *ctx,
+ 		head %= ctx->nr_events;
+ 	}
+ 
+-	ring = kmap_atomic(ctx->ring_pages[0]);
+-	ring->head = head;
+-	kunmap_atomic(ring);
+-	flush_dcache_page(ctx->ring_pages[0]);
++	{
++		unsigned long flags;
++
++		spin_lock_irqsave(&ctx->completion_lock, flags);
++		ring = kmap_atomic(ctx->ring_pages[0]);
++		ring->head = head;
++		kunmap_atomic(ring);
++		flush_dcache_page(ctx->ring_pages[0]);
++		refill_reqs_available_locked(ctx, head, ctx->tail);
++		spin_unlock_irqrestore(&ctx->completion_lock, flags);
++	}
+ 
+ 	pr_debug("%li  h%u t%u\n", ret, head, ctx->tail);
+ out:
+@@ -1145,6 +1196,7 @@ static int io_submit_one(struct kioctx *ctx, struct iocb __user *user_iocb,
+ 	aio_put_req(req);	/* drop extra ref to req */
+ 	return 0;
+ out_put_req:
++	atomic_inc(&ctx->reqs_available);
+ 	atomic_dec(&ctx->reqs_active);
+ 	aio_put_req(req);	/* drop extra ref to req */
+ 	aio_put_req(req);	/* drop i/o ref to req */

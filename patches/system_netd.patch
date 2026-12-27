@@ -105,6 +105,21 @@ index 8a96738..bdff7b2 100644
      return iptablesRestoreFunction(V4V6, commands, nullptr);
  }
  
+diff --git a/server/NetlinkHandler.cpp b/server/NetlinkHandler.cpp
+index e9ea5ef..3fdfda6 100644
+--- a/server/NetlinkHandler.cpp
++++ b/server/NetlinkHandler.cpp
+@@ -203,8 +203,8 @@ void NetlinkHandler::onEvent(NetlinkEvent *evt) {
+     } else if (!strcmp(subsys, "xt_idletimer")) {
+         const char *label = evt->findParam("INTERFACE");
+         const char *state = evt->findParam("STATE");
+-        const char *timestamp = evt->findParam("TIME_NS");
+-        const char *uid = evt->findParam("UID");
++        const char *timestamp = evt->findParam("TIME_NS", false);
++        const char *uid = evt->findParam("UID", false);
+         if (state) {
+             bool isActive = !strcmp("active", state);
+             int64_t processTimestamp = (timestamp == nullptr) ? 0 : strtoll(timestamp, nullptr, 10);
 diff --git a/server/NetworkController.cpp b/server/NetworkController.cpp
 index 6f14d51..77feaab 100644
 --- a/server/NetworkController.cpp

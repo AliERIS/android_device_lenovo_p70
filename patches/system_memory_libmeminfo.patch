@@ -1,0 +1,83 @@
+diff --git a/libdmabufinfo/dmabuf_sysfs_stats.cpp b/libdmabufinfo/dmabuf_sysfs_stats.cpp
+index 38eb5c2..0439282 100644
+--- a/libdmabufinfo/dmabuf_sysfs_stats.cpp
++++ b/libdmabufinfo/dmabuf_sysfs_stats.cpp
+@@ -62,7 +62,11 @@ bool GetDmabufSysfsStats(DmabufSysfsStats* stats, const std::string& dmabuf_sysf
+     std::unique_ptr<DIR, int (*)(DIR*)> dir(opendir(dmabuf_sysfs_stats_path.c_str()), closedir);
+ 
+     if (!dir) {
+-        PLOG(ERROR) << "Unable to access: " << dmabuf_sysfs_stats_path;
++        if (errno == ENOENT) {
++            PLOG(DEBUG) << "Unable to access: " << dmabuf_sysfs_stats_path;
++        } else {
++            PLOG(ERROR) << "Unable to access: " << dmabuf_sysfs_stats_path;
++        }
+         return false;
+     }
+ 
+@@ -123,7 +127,11 @@ bool GetDmabufTotalExportedKb(uint64_t* total_exported,
+                               const std::string& dmabuf_sysfs_stats_path) {
+     std::unique_ptr<DIR, int (*)(DIR*)> dir(opendir(dmabuf_sysfs_stats_path.c_str()), closedir);
+     if (!dir) {
+-        PLOG(ERROR) << "Unable to access: " << dmabuf_sysfs_stats_path;
++        if (errno == ENOENT) {
++            PLOG(DEBUG) << "Unable to access: " << dmabuf_sysfs_stats_path;
++        } else {
++            PLOG(ERROR) << "Unable to access: " << dmabuf_sysfs_stats_path;
++        }
+         return false;
+     }
+ 
+diff --git a/sysmeminfo.cpp b/sysmeminfo.cpp
+index f64becc..10a48a1 100644
+--- a/sysmeminfo.cpp
++++ b/sysmeminfo.cpp
+@@ -298,7 +298,11 @@ uint64_t ReadVmallocInfo(const char* path) {
+ static bool ReadSysfsFile(const std::string& path, uint64_t* value) {
+     std::string content;
+     if (!::android::base::ReadFileToString(path, &content)) {
+-        LOG(ERROR) << "Can't open file: " << path;
++        if (access(path.c_str(), F_OK) == 0) {
++            LOG(ERROR) << "Can't open file: " << path;
++        } else {
++            LOG(DEBUG) << "Can't open file: " << path;
++        }
+         return false;
+     }
+ 
+@@ -323,7 +327,7 @@ bool ReadDmabufHeapPoolsSizeKb(uint64_t* size, const std::string& dma_heap_pool_
+     static bool support_dmabuf_heap_pool_size = [dma_heap_pool_size_path]() -> bool {
+         bool ret = (access(dma_heap_pool_size_path.c_str(), R_OK) == 0);
+         if (!ret)
+-            LOG(ERROR) << "Unable to read DMA-BUF heap total pool size, read ION total pool "
++            LOG(DEBUG) << "Unable to read DMA-BUF heap total pool size, read ION total pool "
+                           "size instead.";
+         return ret;
+     }();
+@@ -337,7 +341,7 @@ bool ReadDmabufHeapTotalExportedKb(uint64_t* size, const std::string& dma_heap_r
+                                    const std::string& dmabuf_sysfs_stats_path) {
+     static bool support_dmabuf_heaps = [dma_heap_root_path]() -> bool {
+         bool ret = (access(dma_heap_root_path.c_str(), R_OK) == 0);
+-        if (!ret) LOG(ERROR) << "DMA-BUF heaps not supported, read ION heap total instead.";
++        if (!ret) LOG(DEBUG) << "DMA-BUF heaps not supported, read ION heap total instead.";
+         return ret;
+     }();
+ 
+@@ -382,7 +386,7 @@ bool ReadPerProcessGpuMem([[maybe_unused]] std::unordered_map<uint32_t, uint64_t
+     // Use the read-only wrapper BpfMapRO to properly retrieve the read-only map.
+     auto map = bpf::BpfMapRO<uint64_t, uint64_t>(kBpfGpuMemTotalMap);
+     if (!map.isValid()) {
+-        LOG(ERROR) << "Can't open file: " << kBpfGpuMemTotalMap;
++        LOG(DEBUG) << "Can't open file: " << kBpfGpuMemTotalMap;
+         return false;
+     }
+ 
+@@ -436,7 +440,7 @@ bool ReadProcessGpuUsageKb([[maybe_unused]] uint32_t pid, [[maybe_unused]] uint3
+     // Use the read-only wrapper BpfMapRO to properly retrieve the read-only map.
+     auto map = bpf::BpfMapRO<uint64_t, uint64_t>(kBpfGpuMemTotalMap);
+     if (!map.isValid()) {
+-        LOG(ERROR) << "Can't open file: " << kBpfGpuMemTotalMap;
++        LOG(DEBUG) << "Can't open file: " << kBpfGpuMemTotalMap;
+         return false;
+     }
+ 

@@ -1,0 +1,13 @@
+diff --git a/src/com/android/phone/PhoneInterfaceManager.java b/src/com/android/phone/PhoneInterfaceManager.java
+index 69a9514..d0d7e55 100644
+--- a/src/com/android/phone/PhoneInterfaceManager.java
++++ b/src/com/android/phone/PhoneInterfaceManager.java
+@@ -1507,7 +1507,7 @@ public class PhoneInterfaceManager extends ITelephony.Stub {
+                         ModemActivityInfo info = (ModemActivityInfo) ar.result;
+                         if (isModemActivityInfoValid(info)) {
+                             mergeModemActivityInfo(info);
+-                        } else {
++                        } else if (!info.isEmpty()) {
+                             loge("queryModemActivityInfo: invalid response");
+                         }
+                         // This is needed to decouple ret from mLastModemActivityInfo
