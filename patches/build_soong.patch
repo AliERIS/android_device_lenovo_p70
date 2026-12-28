@@ -1,17 +1,16 @@
 diff --git a/cmd/soong_build/main.go b/cmd/soong_build/main.go
-index 6642023..210ae34 100644
+index 254dd25..6e8e8a2 100644
 --- a/cmd/soong_build/main.go
 +++ b/cmd/soong_build/main.go
-@@ -21,6 +21,8 @@ import (
- 	"fmt"
+@@ -22,6 +22,7 @@ import (
  	"os"
  	"path/filepath"
-+	"runtime"
+ 	"runtime"
 +	"runtime/debug"
  	"strings"
  	"time"
  
-@@ -57,6 +59,9 @@ type ConfigCache struct {
+@@ -59,6 +60,9 @@ type ConfigCache struct {
  }
  
  func init() {
@@ -22,14 +21,14 @@ index 6642023..210ae34 100644
  	flag.StringVar(&topDir, "top", "", "Top directory of the Android source tree")
  	flag.StringVar(&cmdlineArgs.SoongOutDir, "soong_out", "", "Soong output directory (usually $TOP/out/soong)")
 diff --git a/fsgen/prebuilt_etc_modules_gen.go b/fsgen/prebuilt_etc_modules_gen.go
-index e4bb07c..2e1de82 100644
+index 6fb2658..bb355db 100644
 --- a/fsgen/prebuilt_etc_modules_gen.go
 +++ b/fsgen/prebuilt_etc_modules_gen.go
-@@ -202,8 +202,6 @@ var (
+@@ -222,8 +222,6 @@ var (
  		"first_stage_ramdisk": etc.PrebuiltFirstStageRamdiskFactory,
  		"fonts":               etc.PrebuiltFontFactory,
  		"framework":           etc.PrebuiltFrameworkFactory,
--		"lib":                 etc.PrebuiltRenderScriptBitcodeFactory,
+-		"lib":                 etc.PrebuiltLibFactory,
 -		"lib64":               etc.PrebuiltRenderScriptBitcodeFactory,
  		"lib/rfsa":            etc.PrebuiltRFSAFactory,
  		"media":               etc.PrebuiltMediaFactory,

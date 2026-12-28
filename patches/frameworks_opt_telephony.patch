@@ -1,18 +1,18 @@
 diff --git a/src/java/com/android/internal/telephony/CallTracker.java b/src/java/com/android/internal/telephony/CallTracker.java
-index 5e617f9..79b6ed8 100644
+index 0a682ee..7d3a866 100644
 --- a/src/java/com/android/internal/telephony/CallTracker.java
 +++ b/src/java/com/android/internal/telephony/CallTracker.java
-@@ -101,8 +101,8 @@ public abstract class CallTracker extends Handler {
+@@ -97,8 +97,8 @@ public abstract class CallTracker extends Handler {
+     protected void
      pollCallsAfterDelay() {
-         if (mFeatureFlags.preventInvocationRepeatOfRilCallWhenDeviceDoesNotSupportVoice()) {
-             if (!mCi.getHalVersion(TelephonyManager.HAL_SERVICE_VOICE)
--                    .greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
--                log("Skip polling because HAL_SERVICE_VOICE < RADIO_HAL_VERSION_1.4");
-+                    .greaterOrEqual(RIL.RADIO_HAL_VERSION_1_0)) {
-+                log("Skip polling because HAL_SERVICE_VOICE < RADIO_HAL_VERSION_1.0");
-                 return;
-             }
+         if (!mCi.getHalVersion(TelephonyManager.HAL_SERVICE_VOICE)
+-                .greaterOrEqual(RIL.RADIO_HAL_VERSION_1_4)) {
+-            log("Skip polling because HAL_SERVICE_VOICE < RADIO_HAL_VERSION_1.4");
++                .greaterOrEqual(RIL.RADIO_HAL_VERSION_1_0)) {
++            log("Skip polling because HAL_SERVICE_VOICE < RADIO_HAL_VERSION_1.0");
+             return;
          }
+ 
 diff --git a/src/java/com/android/internal/telephony/CellularNetworkService.java b/src/java/com/android/internal/telephony/CellularNetworkService.java
 index bff1d41..48cd8e2 100644
 --- a/src/java/com/android/internal/telephony/CellularNetworkService.java
@@ -73,10 +73,10 @@ index bff1d41..48cd8e2 100644
                  android.hardware.radio.V1_4.DataRegStateResult dataRegState =
                          (android.hardware.radio.V1_4.DataRegStateResult) result;
 diff --git a/src/java/com/android/internal/telephony/GsmCdmaPhone.java b/src/java/com/android/internal/telephony/GsmCdmaPhone.java
-index 473a082..1a757a3 100644
+index aef5316..b3261f7 100644
 --- a/src/java/com/android/internal/telephony/GsmCdmaPhone.java
 +++ b/src/java/com/android/internal/telephony/GsmCdmaPhone.java
-@@ -3455,9 +3455,25 @@ public class GsmCdmaPhone extends Phone {
+@@ -2896,9 +2896,25 @@ public class GsmCdmaPhone extends Phone {
                  if (version != null) {
                      int length = version.length();
                      final int MAX_VERSION_LEN = SystemProperties.PROP_VALUE_MAX/2;
@@ -106,7 +106,7 @@ index 473a082..1a757a3 100644
              break;
  
 diff --git a/src/java/com/android/internal/telephony/RIL.java b/src/java/com/android/internal/telephony/RIL.java
-index 39b6d37..c3d9b09 100644
+index 819609e..65f4886 100644
 --- a/src/java/com/android/internal/telephony/RIL.java
 +++ b/src/java/com/android/internal/telephony/RIL.java
 @@ -151,6 +151,9 @@ public class RIL extends BaseCommands implements CommandsInterface {
@@ -119,7 +119,7 @@ index 39b6d37..c3d9b09 100644
      /** @hide */
      public static final HalVersion RADIO_HAL_VERSION_1_1 = new HalVersion(1, 1);
  
-@@ -750,7 +753,43 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -706,7 +709,43 @@ public class RIL extends BaseCommands implements CommandsInterface {
                  }
  
                  if (mRadioProxy == null) {
@@ -164,7 +164,7 @@ index 39b6d37..c3d9b09 100644
                  }
  
                  if (mRadioProxy != null) {
-@@ -990,7 +1029,51 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -946,7 +985,51 @@ public class RIL extends BaseCommands implements CommandsInterface {
  
                  if (serviceProxy.isEmpty()
                          && mHalVersion.get(service).less(RADIO_HAL_VERSION_2_0)) {
@@ -217,7 +217,7 @@ index 39b6d37..c3d9b09 100644
                  }
  
                  if (!serviceProxy.isEmpty()) {
-@@ -1429,7 +1512,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1374,7 +1457,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getIccCardStatus(Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -226,7 +226,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1452,7 +1535,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1398,7 +1481,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void supplyIccPinForApp(String pin, String aid, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -235,7 +235,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1477,7 +1560,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1418,7 +1501,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void supplyIccPukForApp(String puk, String newPin, String aid, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -244,7 +244,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1504,7 +1587,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1440,7 +1523,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void supplyIccPin2ForApp(String pin, String aid, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -253,7 +253,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1529,7 +1612,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1460,7 +1543,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void supplyIccPuk2ForApp(String puk, String newPin2, String aid, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -262,7 +262,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1555,7 +1638,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1486,7 +1569,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void changeIccPinForApp(String oldPin, String newPin, String aid, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -271,7 +271,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1582,7 +1665,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1509,7 +1592,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void changeIccPin2ForApp(String oldPin2, String newPin2, String aid, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -280,7 +280,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1605,7 +1688,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1533,7 +1616,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void supplyNetworkDepersonalization(String netpin, Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("supplyNetworkDepersonalization", networkProxy, result,
@@ -289,7 +289,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1654,7 +1737,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1582,7 +1665,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getCurrentCalls(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -298,7 +298,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1679,7 +1762,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1607,7 +1690,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void enableModem(boolean enable, Message result) {
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
@@ -307,7 +307,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1700,7 +1783,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1628,7 +1711,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
              Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("setSystemSelectionChannels", networkProxy, result,
@@ -316,7 +316,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1741,7 +1824,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1669,7 +1752,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getModemStatus(Message result) {
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
@@ -325,7 +325,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1759,13 +1842,14 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1687,13 +1770,14 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void dial(String address, boolean isEmergencyCall, EmergencyNumber emergencyNumberInfo,
              boolean hasKnownUserIntentEmergency, int clirMode, UUSInfo uusInfo, Message result) {
@@ -342,7 +342,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1809,7 +1893,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1737,7 +1821,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getIMSIForApp(String aid, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -351,7 +351,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1827,7 +1911,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1755,7 +1839,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void hangupConnection(int gsmIndex, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -360,7 +360,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1848,7 +1932,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1776,7 +1860,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void hangupWaitingOrBackground(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
          if (!canMakeRequest("hangupWaitingOrBackground", voiceProxy, result,
@@ -369,7 +369,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1869,7 +1953,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1797,7 +1881,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void hangupForegroundResumeBackground(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
          if (!canMakeRequest("hangupForegroundResumeBackground", voiceProxy, result,
@@ -378,7 +378,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1889,7 +1973,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1817,7 +1901,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void switchWaitingOrHoldingAndActive(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
          if (!canMakeRequest("switchWaitingOrHoldingAndActive", voiceProxy, result,
@@ -387,7 +387,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1908,7 +1992,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1836,7 +1920,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void conference(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -396,7 +396,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1926,7 +2010,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1854,7 +1938,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void rejectCall(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -405,7 +405,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1944,7 +2028,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1872,7 +1956,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getLastCallFailCause(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -414,7 +414,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1963,7 +2047,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1891,7 +1975,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getSignalStrength(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
@@ -423,7 +423,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -1982,7 +2066,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1910,7 +1994,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void getVoiceRegistrationState(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("getVoiceRegistrationState", networkProxy, result,
@@ -432,7 +432,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2007,7 +2091,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1935,7 +2019,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void getDataRegistrationState(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("getDataRegistrationState", networkProxy, result,
@@ -441,7 +441,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2031,7 +2115,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1959,7 +2043,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getOperator(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
@@ -450,7 +450,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2051,7 +2135,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -1979,7 +2063,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void setRadioPower(boolean on, boolean forEmergencyCall,
              boolean preferredForEmergencyCall, Message result) {
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
@@ -459,7 +459,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2072,7 +2156,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2000,7 +2084,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void sendDtmf(char c, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -468,7 +468,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2091,7 +2175,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2019,7 +2103,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void sendSMS(String smscPdu, String pdu, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
@@ -477,7 +477,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2130,7 +2214,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2056,7 +2140,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void sendSMSExpectMore(String smscPdu, String pdu, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
@@ -486,7 +486,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2154,7 +2238,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2078,7 +2162,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
              int reason, LinkProperties linkProperties, int pduSessionId, NetworkSliceInfo sliceInfo,
              TrafficDescriptor trafficDescriptor, boolean matchAllRuleAllowed, Message result) {
          RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
@@ -495,7 +495,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2187,7 +2271,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2111,7 +2195,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void iccIOForApp(int command, int fileId, String path, int p1, int p2, int p3,
              String data, String pin2, String aid, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -504,7 +504,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2217,7 +2301,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2141,7 +2225,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void sendUSSD(String ussd, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -513,7 +513,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2238,7 +2322,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2162,7 +2246,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void cancelPendingUssd(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -522,7 +522,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2256,7 +2340,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2180,7 +2264,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getCLIR(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -531,7 +531,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2274,7 +2358,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2198,7 +2282,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setCLIR(int clirMode, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -540,7 +540,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2294,7 +2378,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2218,7 +2302,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void queryCallForwardStatus(int cfReason, int serviceClass, String number,
              Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -549,7 +549,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2315,7 +2399,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2239,7 +2323,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void setCallForward(int action, int cfReason, int serviceClass, String number,
              int timeSeconds, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -558,7 +558,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2336,7 +2420,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2260,7 +2344,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void queryCallWaiting(int serviceClass, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -567,7 +567,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2356,7 +2440,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2280,7 +2364,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setCallWaiting(boolean enable, int serviceClass, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -576,7 +576,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2376,7 +2460,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2300,7 +2384,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void acknowledgeLastIncomingGsmSms(boolean success, int cause, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
          if (!canMakeRequest("acknowledgeLastIncomingGsmSms", messagingProxy, result,
@@ -585,7 +585,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2395,7 +2479,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2319,7 +2403,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void acceptCall(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -594,7 +594,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2414,7 +2498,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2337,7 +2421,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void deactivateDataCall(int cid, int reason, Message result) {
          RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
@@ -603,7 +603,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2443,7 +2527,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2365,7 +2449,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void queryFacilityLockForApp(String facility, String password, int serviceClass,
              String appId, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -612,7 +612,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2475,7 +2559,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2397,7 +2481,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void setFacilityLockForApp(String facility, boolean lockState, String password,
              int serviceClass, String appId, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -621,7 +621,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2499,7 +2583,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2421,7 +2505,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void changeBarringPassword(String facility, String oldPwd, String newPwd,
              Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
@@ -630,7 +630,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2524,7 +2608,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2446,7 +2530,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void getNetworkSelectionMode(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("getNetworkSelectionMode", networkProxy, result,
@@ -639,7 +639,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2544,7 +2628,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2466,7 +2550,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void setNetworkSelectionModeAutomatic(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("setNetworkSelectionModeAutomatic", networkProxy, result,
@@ -648,7 +648,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2565,7 +2649,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2487,7 +2571,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void setNetworkSelectionModeManual(String operatorNumeric, int ran, Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("setNetworkSelectionModeManual", networkProxy, result,
@@ -657,7 +657,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2586,7 +2670,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2508,7 +2592,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getAvailableNetworks(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
@@ -666,7 +666,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2611,7 +2695,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2533,7 +2617,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void startNetworkScan(NetworkScanRequest networkScanRequest, Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
@@ -675,7 +675,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2636,7 +2720,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2558,7 +2642,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void stopNetworkScan(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
@@ -684,7 +684,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2654,7 +2738,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2576,7 +2660,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void startDtmf(char c, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -693,7 +693,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2673,7 +2757,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2595,7 +2679,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void stopDtmf(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -702,7 +702,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2691,7 +2775,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2613,7 +2697,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void separateConnection(int gsmIndex, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -711,7 +711,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2711,7 +2795,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2633,7 +2717,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getBasebandVersion(Message result) {
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
@@ -720,7 +720,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2729,7 +2813,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2651,7 +2735,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setMute(boolean enableMute, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -729,7 +729,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2748,7 +2832,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2670,7 +2754,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getMute(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -738,7 +738,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2766,7 +2850,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2688,7 +2772,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void queryCLIP(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -747,7 +747,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2784,7 +2868,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2706,7 +2790,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getDataCallList(Message result) {
          RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
@@ -756,16 +756,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2803,7 +2887,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-     public void setSuppServiceNotifications(boolean enable, Message result) {
-         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
-         if (!canMakeRequest("setSuppServiceNotifications", networkProxy, result,
--                RADIO_HAL_VERSION_1_4)) {
-+                RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -2823,7 +2907,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2724,7 +2808,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void writeSmsToSim(int status, String smsc, String pdu, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
@@ -774,7 +765,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2844,7 +2928,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2745,7 +2829,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void deleteSmsOnSim(int index, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
@@ -783,25 +774,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2863,7 +2947,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-     @Override
-     public void setBandMode(int bandMode, Message result) {
-         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
--        if (!canMakeRequest("setBandMode", networkProxy, result, RADIO_HAL_VERSION_1_4)) {
-+        if (!canMakeRequest("setBandMode", networkProxy, result, RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -2883,7 +2967,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-     public void queryAvailableBandMode(Message result) {
-         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
-         if (!canMakeRequest("queryAvailableBandMode", networkProxy, result,
--                RADIO_HAL_VERSION_1_4)) {
-+                RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -2902,7 +2986,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2764,7 +2848,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void sendEnvelope(String contents, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -810,7 +783,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2922,7 +3006,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2784,7 +2868,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void sendTerminalResponse(String contents, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -819,7 +792,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2944,7 +3028,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2806,7 +2890,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void sendEnvelopeWithStatus(String contents, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -828,7 +801,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2965,7 +3049,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2827,7 +2911,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void explicitCallTransfer(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -837,7 +810,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -2985,7 +3069,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2847,7 +2931,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void setPreferredNetworkType(@PrefNetworkMode int networkType , Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("setPreferredNetworkType", networkProxy, result,
@@ -846,21 +819,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3000,7 +3084,12 @@ public class RIL extends BaseCommands implements CommandsInterface {
-         mMetrics.writeSetPreferredNetworkType(mPhoneId, networkType);
- 
-         radioServiceInvokeHelper(HAL_SERVICE_NETWORK, rr, "setPreferredNetworkType", () -> {
--            networkProxy.setPreferredNetworkTypeBitmap(rr.mSerial, mAllowedNetworkTypesBitmask);
-+            if (mHalVersion.get(HAL_SERVICE_NETWORK).less(RADIO_HAL_VERSION_1_4)) {
-+                networkProxy.setPreferredNetworkType(rr.mSerial, networkType);
-+            } else {
-+                networkProxy.setPreferredNetworkTypeBitmap(
-+                        rr.mSerial, mAllowedNetworkTypesBitmask);
-+            }
-         });
-     }
- 
-@@ -3008,7 +3097,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2869,7 +2953,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void getPreferredNetworkType(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("getPreferredNetworkType", networkProxy, result,
@@ -869,7 +828,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3056,7 +3145,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2917,7 +3001,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void getAllowedNetworkTypesBitmap(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("getAllowedNetworkTypesBitmap", networkProxy, result,
@@ -878,7 +837,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3075,7 +3164,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -2936,7 +3020,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setLocationUpdates(boolean enable, WorkSource workSource, Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
@@ -887,34 +846,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3224,7 +3313,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-         if (mFeatureFlags.cleanupCdma()) return;
- 
-         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
--        if (!canMakeRequest("setCdmaSubscriptionSource", simProxy, result, RADIO_HAL_VERSION_1_4)) {
-+        if (!canMakeRequest("setCdmaSubscriptionSource", simProxy, result, RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3247,7 +3336,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
- 
-         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
-         if (!canMakeRequest("queryCdmaRoamingPreference", networkProxy, result,
--                RADIO_HAL_VERSION_1_4)) {
-+                RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3269,7 +3358,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
- 
-         RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
-         if (!canMakeRequest("setCdmaRoamingPreference", networkProxy, result,
--                RADIO_HAL_VERSION_1_4)) {
-+                RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3289,7 +3378,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3083,7 +3167,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void queryTTYMode(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -923,7 +855,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3307,7 +3396,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3101,7 +3185,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setTTYMode(int ttyMode, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -932,7 +864,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3327,7 +3416,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3121,7 +3205,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void setPreferredVoicePrivacy(boolean enable, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
          if (!canMakeRequest("setPreferredVoicePrivacy", voiceProxy, result,
@@ -941,7 +873,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3348,7 +3437,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3142,7 +3226,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void getPreferredVoicePrivacy(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
          if (!canMakeRequest("getPreferredVoicePrivacy", voiceProxy, result,
@@ -950,16 +882,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3369,7 +3458,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-         if (mFeatureFlags.cleanupCdma()) return;
- 
-         RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
--        if (!canMakeRequest("sendCDMAFeatureCode", voiceProxy, result, RADIO_HAL_VERSION_1_4)) {
-+        if (!canMakeRequest("sendCDMAFeatureCode", voiceProxy, result, RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3389,7 +3478,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3161,7 +3245,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void sendBurstDtmf(String dtmfString, int on, int off, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
@@ -968,25 +891,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3412,7 +3501,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
- 
-         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
-         if (!canMakeRequest("sendCdmaSMSExpectMore", messagingProxy, result,
--                RADIO_HAL_VERSION_1_4)) {
-+                RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3439,7 +3528,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-         if (mFeatureFlags.cleanupCdma()) return;
- 
-         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
--        if (!canMakeRequest("sendCdmaSms", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
-+        if (!canMakeRequest("sendCdmaSms", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3463,7 +3552,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3192,7 +3276,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
  
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
          if (!canMakeRequest("acknowledgeLastIncomingCdmaSms", messagingProxy, result,
@@ -995,7 +900,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3485,7 +3574,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3214,7 +3298,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void getGsmBroadcastConfig(Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
          if (!canMakeRequest("getGsmBroadcastConfig", messagingProxy, result,
@@ -1004,7 +909,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3505,7 +3594,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3234,7 +3318,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void setGsmBroadcastConfig(SmsBroadcastConfigInfo[] config, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
          if (!canMakeRequest("setGsmBroadcastConfig", messagingProxy, result,
@@ -1013,7 +918,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3529,7 +3618,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3258,7 +3342,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void setGsmBroadcastActivation(boolean activate, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
          if (!canMakeRequest("setGsmBroadcastActivation", messagingProxy, result,
@@ -1022,43 +927,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3552,7 +3641,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
- 
-         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
-         if (!canMakeRequest("getCdmaBroadcastConfig", messagingProxy, result,
--                RADIO_HAL_VERSION_1_4)) {
-+                RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3574,7 +3663,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
- 
-         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
-         if (!canMakeRequest("setCdmaBroadcastConfig", messagingProxy, result,
--                RADIO_HAL_VERSION_1_4)) {
-+                RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3600,7 +3689,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
- 
-         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
-         if (!canMakeRequest("setCdmaBroadcastActivation", messagingProxy, result,
--                RADIO_HAL_VERSION_1_4)) {
-+                RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3622,7 +3711,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-         if (mFeatureFlags.cleanupCdma()) return;
- 
-         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
--        if (!canMakeRequest("getCDMASubscription", simProxy, result, RADIO_HAL_VERSION_1_4)) {
-+        if (!canMakeRequest("getCDMASubscription", simProxy, result, RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3640,7 +3729,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3290,7 +3374,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void writeSmsToRuim(int status, byte[] pdu, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
@@ -1067,25 +936,16 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3662,7 +3751,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-         if (mFeatureFlags.cleanupCdma()) return;
- 
-         RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
--        if (!canMakeRequest("deleteSmsOnRuim", messagingProxy, result, RADIO_HAL_VERSION_1_4)) {
-+        if (!canMakeRequest("deleteSmsOnRuim", messagingProxy, result, RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3682,7 +3771,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3310,7 +3394,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getDeviceIdentity(Message result) {
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
--        if (!canMakeRequest("getDeviceIdentity", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
-+        if (!canMakeRequest("getDeviceIdentity", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
+-        if (!canMakeRequest("getDeviceIdentity", modemProxy, result, RADIO_HAL_VERSION_1_4,
++        if (!canMakeRequest("getDeviceIdentity", modemProxy, result, RADIO_HAL_VERSION_1_0,
+                 RADIO_HAL_VERSION_2_2)) {
              return;
          }
- 
-@@ -3719,7 +3808,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3348,7 +3432,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void exitEmergencyCallbackMode(Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
          if (!canMakeRequest("exitEmergencyCallbackMode", voiceProxy, result,
@@ -1094,7 +954,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3738,7 +3827,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3367,7 +3451,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getSmscAddress(Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
@@ -1103,7 +963,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3756,7 +3845,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3385,7 +3469,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setSmscAddress(String address, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
@@ -1112,7 +972,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3776,7 +3865,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3405,7 +3489,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void reportSmsMemoryStatus(boolean available, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
          if (!canMakeRequest("reportSmsMemoryStatus", messagingProxy, result,
@@ -1121,7 +981,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3796,7 +3885,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3425,7 +3509,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void reportStkServiceIsRunning(Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -1130,16 +990,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3817,7 +3906,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-         if (mFeatureFlags.cleanupCdma()) return;
- 
-         RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
--        if (!canMakeRequest("getCdmaSubscriptionSource", simProxy, result, RADIO_HAL_VERSION_1_4)) {
-+        if (!canMakeRequest("getCdmaSubscriptionSource", simProxy, result, RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -3837,7 +3926,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3445,7 +3529,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void acknowledgeIncomingGsmSmsWithPdu(boolean success, String ackPdu, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
          if (!canMakeRequest("acknowledgeIncomingGsmSmsWithPdu", messagingProxy, result,
@@ -1148,7 +999,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3860,7 +3949,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3468,7 +3552,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void getVoiceRadioTechnology(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("getVoiceRadioTechnology", networkProxy, result,
@@ -1157,7 +1008,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3878,7 +3967,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3486,7 +3570,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getCellInfoList(Message result, WorkSource workSource) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
@@ -1166,7 +1017,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3897,7 +3986,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3505,7 +3589,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setCellInfoListRate(int rateInMillis, Message result, WorkSource workSource) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
@@ -1175,7 +1026,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3917,7 +4006,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3525,7 +3609,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setInitialAttachApn(DataProfile dataProfile, Message result) {
          RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
@@ -1184,16 +1035,16 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3937,7 +4026,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3545,7 +3629,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void getImsRegistrationState(Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("getImsRegistrationState", networkProxy, result,
--                RADIO_HAL_VERSION_1_4)) {
-+                RADIO_HAL_VERSION_1_0)) {
+-                RADIO_HAL_VERSION_1_4, RADIO_HAL_VERSION_2_2)) {
++                RADIO_HAL_VERSION_1_0, RADIO_HAL_VERSION_2_2)) {
              return;
          }
  
-@@ -3957,7 +4046,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3565,7 +3649,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void sendImsGsmSms(String smscPdu, String pdu, int retry, int messageRef,
              Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
@@ -1202,7 +1053,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -3978,7 +4067,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3584,7 +3668,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void sendImsCdmaSms(byte[] pdu, int retry, int messageRef, Message result) {
          RadioMessagingProxy messagingProxy = getRadioServiceProxy(RadioMessagingProxy.class);
@@ -1211,7 +1062,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4001,7 +4090,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3605,7 +3689,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
              String data, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
          if (!canMakeRequest("iccTransmitApduBasicChannel", simProxy, result,
@@ -1220,7 +1071,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4027,7 +4116,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3631,7 +3715,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void iccOpenLogicalChannel(String aid, int p2, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -1229,7 +1080,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4050,7 +4139,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3654,7 +3738,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void iccCloseLogicalChannel(int channel, boolean isEs10, Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -1238,7 +1089,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4075,7 +4164,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3679,7 +3763,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
  
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
          if (!canMakeRequest("iccTransmitApduLogicalChannel", simProxy, result,
@@ -1247,35 +1098,8 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4106,7 +4195,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-         if (mFeatureFlags.cleanupCdma()) return;
- 
-         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
--        if (!canMakeRequest("nvReadItem", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
-+        if (!canMakeRequest("nvReadItem", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -4128,7 +4217,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-         if (mFeatureFlags.cleanupCdma()) return;
- 
-         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
--        if (!canMakeRequest("nvWriteItem", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
-+        if (!canMakeRequest("nvWriteItem", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -4151,7 +4240,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-         if (mFeatureFlags.cleanupCdma()) return;
- 
-         RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
--        if (!canMakeRequest("nvWriteCdmaPrl", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
-+        if (!canMakeRequest("nvWriteCdmaPrl", modemProxy, result, RADIO_HAL_VERSION_1_0)) {
-             return;
-         }
- 
-@@ -4173,7 +4262,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
-         if (mFeatureFlags.cleanupCdma()) return;
+@@ -3711,7 +3795,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+         if (resetType != 1) return;
  
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
 -        if (!canMakeRequest("nvResetConfig", modemProxy, result, RADIO_HAL_VERSION_1_4)) {
@@ -1283,7 +1107,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4193,7 +4282,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3731,7 +3815,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void setUiccSubscription(int slotId, int appIndex, int subId, int subStatus,
              Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -1292,7 +1116,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4214,7 +4303,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3752,7 +3836,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setDataAllowed(boolean allowed, Message result) {
          RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
@@ -1301,7 +1125,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4233,7 +4322,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3771,7 +3855,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getHardwareConfig(Message result) {
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
@@ -1310,7 +1134,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4255,7 +4344,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3793,7 +3877,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
              Message result) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
          if (!canMakeRequest("requestIccSimAuthentication", simProxy, result,
@@ -1319,7 +1143,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4277,7 +4366,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3815,7 +3899,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setDataProfile(DataProfile[] dps, Message result) {
          RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
@@ -1328,7 +1152,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4299,7 +4388,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3837,7 +3921,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void requestShutdown(Message result) {
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
@@ -1337,7 +1161,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4317,7 +4406,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3855,7 +3939,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getRadioCapability(Message result) {
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
@@ -1346,7 +1170,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4336,7 +4425,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3874,7 +3958,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setRadioCapability(RadioCapability rc, Message result) {
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
@@ -1355,7 +1179,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4388,7 +4477,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3926,7 +4010,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getModemActivityInfo(Message result, WorkSource workSource) {
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
@@ -1364,7 +1188,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4412,7 +4501,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3950,7 +4034,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
          Objects.requireNonNull(carrierRestrictionRules, "Carrier restriction cannot be null.");
  
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -1373,7 +1197,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4432,7 +4521,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3970,7 +4054,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void getAllowedCarriers(Message result, WorkSource workSource) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -1382,7 +1206,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4451,7 +4540,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -3989,7 +4073,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void sendDeviceState(int stateType, boolean state, Message result) {
          RadioModemProxy modemProxy = getRadioServiceProxy(RadioModemProxy.class);
@@ -1391,7 +1215,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4471,7 +4560,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -4009,7 +4093,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void setUnsolResponseFilter(int filter, Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("setUnsolResponseFilter", networkProxy, result,
@@ -1400,7 +1224,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4493,7 +4582,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -4031,7 +4115,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
              @NonNull List<SignalThresholdInfo> signalThresholdInfos, @Nullable Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("setSignalStrengthReportingCriteria", networkProxy, result,
@@ -1409,7 +1233,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4517,7 +4606,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -4055,7 +4139,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
              Message result) {
          RadioNetworkProxy networkProxy = getRadioServiceProxy(RadioNetworkProxy.class);
          if (!canMakeRequest("setLinkCapacityReportingCriteria", networkProxy, result,
@@ -1418,7 +1242,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4539,7 +4628,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -4077,7 +4161,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void setSimCardPower(int state, Message result, WorkSource workSource) {
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
@@ -1427,7 +1251,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4562,7 +4651,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -4100,7 +4184,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
          Objects.requireNonNull(imsiEncryptionInfo, "ImsiEncryptionInfo cannot be null.");
          RadioSimProxy simProxy = getRadioServiceProxy(RadioSimProxy.class);
          if (!canMakeRequest("setCarrierInfoForImsiEncryption", simProxy, result,
@@ -1436,7 +1260,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4582,7 +4671,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -4120,7 +4204,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
              int intervalMillis, Message result) {
          Objects.requireNonNull(packetData, "KeepaliveRequest cannot be null.");
          RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
@@ -1445,7 +1269,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4600,7 +4689,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -4138,7 +4222,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      @Override
      public void stopNattKeepalive(int sessionHandle, Message result) {
          RadioDataProxy dataProxy = getRadioServiceProxy(RadioDataProxy.class);
@@ -1454,7 +1278,7 @@ index 39b6d37..c3d9b09 100644
              return;
          }
  
-@@ -4682,7 +4771,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
+@@ -4220,7 +4304,7 @@ public class RIL extends BaseCommands implements CommandsInterface {
      public void handleCallSetupRequestFromSim(boolean accept, Message result) {
          RadioVoiceProxy voiceProxy = getRadioServiceProxy(RadioVoiceProxy.class);
          if (!canMakeRequest("handleCallSetupRequestFromSim", voiceProxy, result,
@@ -1464,10 +1288,10 @@ index 39b6d37..c3d9b09 100644
          }
  
 diff --git a/src/java/com/android/internal/telephony/RILUtils.java b/src/java/com/android/internal/telephony/RILUtils.java
-index 15e2374..726570a 100644
+index 7179521..ba8bc25 100644
 --- a/src/java/com/android/internal/telephony/RILUtils.java
 +++ b/src/java/com/android/internal/telephony/RILUtils.java
-@@ -896,6 +896,64 @@ public class RILUtils {
+@@ -903,6 +903,64 @@ public class RILUtils {
       * @param dp Data profile
       * @return The converted DataProfileInfo
       */
@@ -1532,7 +1356,7 @@ index 15e2374..726570a 100644
      public static android.hardware.radio.V1_4.DataProfileInfo convertToHalDataProfile14(
              DataProfile dp) {
          android.hardware.radio.V1_4.DataProfileInfo dpi =
-@@ -2342,7 +2400,97 @@ public class RILUtils {
+@@ -2262,7 +2320,97 @@ public class RILUtils {
          CellSignalStrengthTdscdma tdscdmaSs = null;
          CellIdentityNr nrCi = null;
          CellSignalStrengthNr nrSs = null;
@@ -1631,7 +1455,7 @@ index 15e2374..726570a 100644
              final android.hardware.radio.V1_4.CellInfo record =
                      (android.hardware.radio.V1_4.CellInfo) cellInfo;
              connectionStatus = record.connectionStatus;
-@@ -2578,7 +2726,37 @@ public class RILUtils {
+@@ -2498,7 +2646,37 @@ public class RILUtils {
       */
      public static CellIdentity convertHalCellIdentity(Object halCi) {
          if (halCi == null) return null;
@@ -1670,7 +1494,7 @@ index 15e2374..726570a 100644
              android.hardware.radio.V1_2.CellIdentity ci =
                      (android.hardware.radio.V1_2.CellIdentity) halCi;
              switch (ci.cellInfoType) {
-@@ -2661,7 +2839,13 @@ public class RILUtils {
+@@ -2581,7 +2759,13 @@ public class RILUtils {
       */
      public static CellIdentityGsm convertHalCellIdentityGsm(Object gsm) {
          if (gsm == null) return null;
@@ -1685,7 +1509,7 @@ index 15e2374..726570a 100644
              android.hardware.radio.V1_2.CellIdentityGsm ci =
                      (android.hardware.radio.V1_2.CellIdentityGsm) gsm;
              return new CellIdentityGsm(ci.base.lac, ci.base.cid, ci.base.arfcn,
-@@ -2700,7 +2884,12 @@ public class RILUtils {
+@@ -2620,7 +2804,12 @@ public class RILUtils {
       */
      public static CellIdentityCdma convertHalCellIdentityCdma(Object cdma) {
          if (cdma == null) return null;
@@ -1699,7 +1523,7 @@ index 15e2374..726570a 100644
              android.hardware.radio.V1_2.CellIdentityCdma ci =
                      (android.hardware.radio.V1_2.CellIdentityCdma) cdma;
              return new CellIdentityCdma(ci.base.networkId, ci.base.systemId, ci.base.baseStationId,
-@@ -2729,7 +2918,13 @@ public class RILUtils {
+@@ -2649,7 +2838,13 @@ public class RILUtils {
       */
      public static CellIdentityLte convertHalCellIdentityLte(Object lte) {
          if (lte == null) return null;
@@ -1714,7 +1538,7 @@ index 15e2374..726570a 100644
              android.hardware.radio.V1_2.CellIdentityLte ci =
                      (android.hardware.radio.V1_2.CellIdentityLte) lte;
              return new CellIdentityLte(ci.base.ci, ci.base.pci, ci.base.tac, ci.base.earfcn,
-@@ -2769,7 +2964,12 @@ public class RILUtils {
+@@ -2689,7 +2884,12 @@ public class RILUtils {
       */
      public static CellIdentityWcdma convertHalCellIdentityWcdma(Object wcdma) {
          if (wcdma == null) return null;
@@ -1728,7 +1552,7 @@ index 15e2374..726570a 100644
              android.hardware.radio.V1_2.CellIdentityWcdma ci =
                      (android.hardware.radio.V1_2.CellIdentityWcdma) wcdma;
              return new CellIdentityWcdma(ci.base.lac, ci.base.cid, ci.base.psc, ci.base.uarfcn,
-@@ -2807,7 +3007,12 @@ public class RILUtils {
+@@ -2727,7 +2927,12 @@ public class RILUtils {
       */
      public static CellIdentityTdscdma convertHalCellIdentityTdscdma(Object tdscdma) {
          if (tdscdma == null) return null;
@@ -1742,7 +1566,7 @@ index 15e2374..726570a 100644
              android.hardware.radio.V1_2.CellIdentityTdscdma ci =
                      (android.hardware.radio.V1_2.CellIdentityTdscdma) tdscdma;
              return new CellIdentityTdscdma(ci.base.mcc, ci.base.mnc, ci.base.lac, ci.base.cid,
-@@ -2882,7 +3087,27 @@ public class RILUtils {
+@@ -2802,7 +3007,27 @@ public class RILUtils {
       */
      public static SignalStrength convertHalSignalStrength(Object ss) {
          if (ss == null) return null;
@@ -1771,7 +1595,7 @@ index 15e2374..726570a 100644
              android.hardware.radio.V1_4.SignalStrength signalStrength =
                      (android.hardware.radio.V1_4.SignalStrength) ss;
              return new SignalStrength(
-@@ -3040,6 +3265,18 @@ public class RILUtils {
+@@ -2960,6 +3185,18 @@ public class RILUtils {
       */
      public static CellSignalStrengthWcdma convertHalWcdmaSignalStrength(Object wcdma) {
          if (wcdma == null) return null;
@@ -1790,7 +1614,7 @@ index 15e2374..726570a 100644
          android.hardware.radio.V1_2.WcdmaSignalStrength ss =
                  (android.hardware.radio.V1_2.WcdmaSignalStrength) wcdma;
          CellSignalStrengthWcdma ret = new CellSignalStrengthWcdma(
-@@ -3078,6 +3315,18 @@ public class RILUtils {
+@@ -2998,6 +3235,18 @@ public class RILUtils {
       */
      public static CellSignalStrengthTdscdma convertHalTdscdmaSignalStrength(Object tdscdma) {
          if (tdscdma == null) return null;
@@ -1809,7 +1633,7 @@ index 15e2374..726570a 100644
          android.hardware.radio.V1_2.TdscdmaSignalStrength ss =
                  (android.hardware.radio.V1_2.TdscdmaSignalStrength) tdscdma;
          CellSignalStrengthTdscdma ret = new CellSignalStrengthTdscdma(
-@@ -3294,7 +3543,28 @@ public class RILUtils {
+@@ -3214,7 +3463,28 @@ public class RILUtils {
          NetworkSliceInfo sliceInfo = null;
          List<TrafficDescriptor> trafficDescriptors = new ArrayList<>();
  
@@ -1839,7 +1663,7 @@ index 15e2374..726570a 100644
              final android.hardware.radio.V1_4.SetupDataCallResult result =
                      (android.hardware.radio.V1_4.SetupDataCallResult) dcResult;
              cause = result.cause;
-@@ -3965,6 +4235,10 @@ public class RILUtils {
+@@ -3895,6 +4165,10 @@ public class RILUtils {
              call16 = null;
              call12 = (android.hardware.radio.V1_2.Call) halCall;
              call10 = call12.base;
@@ -1850,7 +1674,7 @@ index 15e2374..726570a 100644
          } else {
              call16 = null;
              call12 = null;
-@@ -4243,6 +4517,7 @@ public class RILUtils {
+@@ -4173,6 +4447,7 @@ public class RILUtils {
          }
  
          IccCardStatus iccCardStatus = new IccCardStatus();
@@ -1859,7 +1683,7 @@ index 15e2374..726570a 100644
              iccCardStatus.setCardState(cardStatus10.cardState);
              iccCardStatus.setUniversalPinState(cardStatus10.universalPinState);
 diff --git a/src/java/com/android/internal/telephony/RadioDataProxy.java b/src/java/com/android/internal/telephony/RadioDataProxy.java
-index 40db9e5..3423255 100644
+index 2b0c90c..999956f 100644
 --- a/src/java/com/android/internal/telephony/RadioDataProxy.java
 +++ b/src/java/com/android/internal/telephony/RadioDataProxy.java
 @@ -23,6 +23,7 @@ import android.os.Message;
@@ -1968,12 +1792,12 @@ index 40db9e5..3423255 100644
 +            ((android.hardware.radio.V1_1.IRadio) mRadioProxy).stopKeepalive(serial, sessionHandle);
          }
      }
- }
+ 
 diff --git a/src/java/com/android/internal/telephony/RadioIndication.java b/src/java/com/android/internal/telephony/RadioIndication.java
-index aadfe62..7f610d8 100644
+index 32782dc..f2acaf9 100644
 --- a/src/java/com/android/internal/telephony/RadioIndication.java
 +++ b/src/java/com/android/internal/telephony/RadioIndication.java
-@@ -241,7 +241,15 @@ public class RadioIndication extends IRadioIndication.Stub {
+@@ -228,7 +228,15 @@ public class RadioIndication extends IRadioIndication.Stub {
  
      public void currentSignalStrength(int indicationType,
              android.hardware.radio.V1_0.SignalStrength signalStrength) {
@@ -1990,7 +1814,7 @@ index aadfe62..7f610d8 100644
      }
  
      /**
-@@ -281,7 +289,15 @@ public class RadioIndication extends IRadioIndication.Stub {
+@@ -268,7 +276,15 @@ public class RadioIndication extends IRadioIndication.Stub {
       */
      public void currentSignalStrength_1_2(int indicationType,
              android.hardware.radio.V1_2.SignalStrength signalStrength) {
@@ -2007,7 +1831,7 @@ index aadfe62..7f610d8 100644
      }
  
      /**
-@@ -374,7 +390,7 @@ public class RadioIndication extends IRadioIndication.Stub {
+@@ -361,7 +377,7 @@ public class RadioIndication extends IRadioIndication.Stub {
      /** Indicates current data call list. */
      public void dataCallListChanged(int indicationType,
              ArrayList<android.hardware.radio.V1_0.SetupDataCallResult> dcList) {
@@ -2016,7 +1840,7 @@ index aadfe62..7f610d8 100644
      }
  
      /** Indicates current data call list with radio HAL 1.4. */
-@@ -784,13 +800,15 @@ public class RadioIndication extends IRadioIndication.Stub {
+@@ -618,13 +634,15 @@ public class RadioIndication extends IRadioIndication.Stub {
      /** Get unsolicited message for cellInfoList */
      public void cellInfoList(int indicationType,
              ArrayList<android.hardware.radio.V1_0.CellInfo> records) {
@@ -2035,10 +1859,10 @@ index aadfe62..7f610d8 100644
  
      /** Get unsolicited message for cellInfoList using HAL V1_4 */
 diff --git a/src/java/com/android/internal/telephony/RadioModemProxy.java b/src/java/com/android/internal/telephony/RadioModemProxy.java
-index bc19d55..5d261db 100644
+index 7b8eb79..54491eb 100644
 --- a/src/java/com/android/internal/telephony/RadioModemProxy.java
 +++ b/src/java/com/android/internal/telephony/RadioModemProxy.java
-@@ -88,8 +88,8 @@ public class RadioModemProxy extends RadioServiceProxy {
+@@ -86,8 +86,8 @@ public class RadioModemProxy extends RadioServiceProxy {
          if (isEmpty()) return;
          if (isAidl()) {
              mModemProxy.enableModem(serial, on);
@@ -2049,7 +1873,7 @@ index bc19d55..5d261db 100644
          }
      }
  
-@@ -171,8 +171,8 @@ public class RadioModemProxy extends RadioServiceProxy {
+@@ -169,8 +169,8 @@ public class RadioModemProxy extends RadioServiceProxy {
          if (isEmpty()) return;
          if (isAidl()) {
              mModemProxy.getModemStackStatus(serial);
@@ -2061,10 +1885,10 @@ index bc19d55..5d261db 100644
      }
  
 diff --git a/src/java/com/android/internal/telephony/RadioNetworkProxy.java b/src/java/com/android/internal/telephony/RadioNetworkProxy.java
-index c4b6f76..d56e839 100644
+index c2c7d74..a4d5f19 100644
 --- a/src/java/com/android/internal/telephony/RadioNetworkProxy.java
 +++ b/src/java/com/android/internal/telephony/RadioNetworkProxy.java
-@@ -42,6 +42,10 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+@@ -40,6 +40,10 @@ public class RadioNetworkProxy extends RadioServiceProxy {
      private static final String TAG = "RadioNetworkProxy";
      private volatile android.hardware.radio.network.IRadioNetwork mNetworkProxy = null;
  
@@ -2075,7 +1899,7 @@ index c4b6f76..d56e839 100644
      private static final int INDICATION_FILTERS_ALL_V1_2 =
              android.hardware.radio.V1_5.IndicationFilter.SIGNAL_STRENGTH
                      | android.hardware.radio.V1_5.IndicationFilter.FULL_NETWORK_STATE
-@@ -121,8 +125,10 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+@@ -120,8 +124,10 @@ public class RadioNetworkProxy extends RadioServiceProxy {
              mNetworkProxy.getAllowedNetworkTypesBitmap(serial);
          } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_6)) {
              ((android.hardware.radio.V1_6.IRadio) mRadioProxy).getAllowedNetworkTypesBitmap(serial);
@@ -2087,7 +1911,7 @@ index c4b6f76..d56e839 100644
          }
      }
  
-@@ -276,8 +282,10 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+@@ -254,8 +260,10 @@ public class RadioNetworkProxy extends RadioServiceProxy {
              mNetworkProxy.getSignalStrength(serial);
          } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_6)) {
              ((android.hardware.radio.V1_6.IRadio) mRadioProxy).getSignalStrength_1_6(serial);
@@ -2099,7 +1923,7 @@ index c4b6f76..d56e839 100644
          }
      }
  
-@@ -390,8 +398,23 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+@@ -368,8 +376,23 @@ public class RadioNetworkProxy extends RadioServiceProxy {
      public void setPreferredNetworkTypeBitmap(int serial, int networkTypesBitmask)
              throws RemoteException {
          if (isEmpty() || mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_6)) return;
@@ -2125,7 +1949,7 @@ index c4b6f76..d56e839 100644
      }
  
      /**
-@@ -471,8 +494,11 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+@@ -436,8 +459,11 @@ public class RadioNetworkProxy extends RadioServiceProxy {
          } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_5)) {
              ((android.hardware.radio.V1_5.IRadio) mRadioProxy).setIndicationFilter_1_5(serial,
                      filter & INDICATION_FILTERS_ALL_V1_5);
@@ -2138,7 +1962,7 @@ index c4b6f76..d56e839 100644
          }
      }
  
-@@ -505,11 +531,11 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+@@ -470,11 +496,11 @@ public class RadioNetworkProxy extends RadioServiceProxy {
                      RILUtils.primitiveArrayToArrayList(thresholdsDlKbps),
                      RILUtils.primitiveArrayToArrayList(thresholdsUlKbps),
                      RILUtils.convertToHalAccessNetwork(ran));
@@ -2152,7 +1976,7 @@ index c4b6f76..d56e839 100644
                      serial, hysteresisMs, hysteresisDlKbps, hysteresisUlKbps,
                      RILUtils.primitiveArrayToArrayList(thresholdsDlKbps),
                      RILUtils.primitiveArrayToArrayList(thresholdsUlKbps),
-@@ -610,14 +636,16 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+@@ -569,14 +595,16 @@ public class RadioNetworkProxy extends RadioServiceProxy {
                                  RILUtils.convertToHalAccessNetwork(
                                          signalThresholdInfo.getRadioAccessNetworkType()));
              }
@@ -2176,7 +2000,7 @@ index c4b6f76..d56e839 100644
              }
          }
      }
-@@ -655,8 +683,9 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+@@ -608,8 +636,9 @@ public class RadioNetworkProxy extends RadioServiceProxy {
                      serial, !specifiers.isEmpty(), specifiers.stream()
                              .map(RILUtils::convertToHalRadioAccessSpecifier15)
                              .collect(Collectors.toCollection(ArrayList::new)));
@@ -2188,7 +2012,7 @@ index c4b6f76..d56e839 100644
                      specifiers.stream()
                              .map(RILUtils::convertToHalRadioAccessSpecifier11)
                              .collect(Collectors.toCollection(ArrayList::new)));
-@@ -743,7 +772,17 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+@@ -696,7 +725,17 @@ public class RadioNetworkProxy extends RadioServiceProxy {
                  }
                  halRequest.specifiers.add(rasInHalFormat);
              }
@@ -2207,7 +2031,7 @@ index c4b6f76..d56e839 100644
          }
      }
  
-@@ -756,8 +795,8 @@ public class RadioNetworkProxy extends RadioServiceProxy {
+@@ -709,8 +748,8 @@ public class RadioNetworkProxy extends RadioServiceProxy {
          if (isEmpty()) return;
          if (isAidl()) {
              mNetworkProxy.stopNetworkScan(serial);
@@ -2494,10 +2318,10 @@ index 02fc751..432dca8 100644
      }
  
 diff --git a/src/java/com/android/internal/telephony/RadioSimProxy.java b/src/java/com/android/internal/telephony/RadioSimProxy.java
-index 9316ea4..9192aea 100644
+index a88016c..c3de69d 100644
 --- a/src/java/com/android/internal/telephony/RadioSimProxy.java
 +++ b/src/java/com/android/internal/telephony/RadioSimProxy.java
-@@ -158,8 +158,10 @@ public class RadioSimProxy extends RadioServiceProxy {
+@@ -157,8 +157,10 @@ public class RadioSimProxy extends RadioServiceProxy {
          if (isEmpty()) return;
          if (isAidl()) {
              mSimProxy.getAllowedCarriers(serial);
@@ -2509,7 +2333,7 @@ index 9316ea4..9192aea 100644
          }
      }
  
-@@ -555,7 +557,7 @@ public class RadioSimProxy extends RadioServiceProxy {
+@@ -532,7 +534,7 @@ public class RadioSimProxy extends RadioServiceProxy {
                      RILUtils.convertToHalSimLockMultiSimPolicyAidl(
                              carrierRestrictionRules.getMultiSimPolicy()));
              Rlog.d(TAG, "RadioSimProxy setAllowedCarriers params = " + carrierRestrictions);
@@ -2518,7 +2342,7 @@ index 9316ea4..9192aea 100644
              // Prepare structure with allowed list, excluded list and priority
              android.hardware.radio.V1_4.CarrierRestrictionsWithPriority carrierRestrictions =
                      new android.hardware.radio.V1_4.CarrierRestrictionsWithPriority();
-@@ -566,9 +568,19 @@ public class RadioSimProxy extends RadioServiceProxy {
+@@ -543,9 +545,19 @@ public class RadioSimProxy extends RadioServiceProxy {
              carrierRestrictions.allowedCarriersPrioritized =
                      (carrierRestrictionRules.getDefaultCarrierRestriction()
                              == CarrierRestrictionRules.CARRIER_RESTRICTION_DEFAULT_NOT_ALLOWED);
@@ -2539,7 +2363,7 @@ index 9316ea4..9192aea 100644
          }
      }
  
-@@ -610,7 +622,7 @@ public class RadioSimProxy extends RadioServiceProxy {
+@@ -587,7 +599,7 @@ public class RadioSimProxy extends RadioServiceProxy {
  
              ((android.hardware.radio.V1_6.IRadio) mRadioProxy).setCarrierInfoForImsiEncryption_1_6(
                      serial, halImsiInfo);
@@ -2548,7 +2372,7 @@ index 9316ea4..9192aea 100644
              android.hardware.radio.V1_1.ImsiEncryptionInfo halImsiInfo =
                      new android.hardware.radio.V1_1.ImsiEncryptionInfo();
              halImsiInfo.mnc = imsiEncryptionInfo.getMnc();
-@@ -623,7 +635,8 @@ public class RadioSimProxy extends RadioServiceProxy {
+@@ -600,7 +612,8 @@ public class RadioSimProxy extends RadioServiceProxy {
                  halImsiInfo.carrierKey.add(Byte.valueOf(b));
              }
  
@@ -2558,7 +2382,7 @@ index 9316ea4..9192aea 100644
          }
      }
  
-@@ -677,8 +690,10 @@ public class RadioSimProxy extends RadioServiceProxy {
+@@ -638,8 +651,10 @@ public class RadioSimProxy extends RadioServiceProxy {
              mSimProxy.setSimCardPower(serial, state);
          } else if (mHalVersion.greaterOrEqual(RIL.RADIO_HAL_VERSION_1_6)) {
              ((android.hardware.radio.V1_6.IRadio) mRadioProxy).setSimCardPower_1_6(serial, state);
@@ -2571,10 +2395,10 @@ index 9316ea4..9192aea 100644
      }
  
 diff --git a/src/java/com/android/internal/telephony/RadioVoiceProxy.java b/src/java/com/android/internal/telephony/RadioVoiceProxy.java
-index d85017b..d1fec0c 100644
+index 6b6b7bc..6a1b25f 100644
 --- a/src/java/com/android/internal/telephony/RadioVoiceProxy.java
 +++ b/src/java/com/android/internal/telephony/RadioVoiceProxy.java
-@@ -178,8 +178,8 @@ public class RadioVoiceProxy extends RadioServiceProxy {
+@@ -176,8 +176,8 @@ public class RadioVoiceProxy extends RadioServiceProxy {
                      hasKnownUserIntentEmergency,
                      emergencyNumberInfo.getEmergencyNumberSourceBitmask()
                              == EmergencyNumber.EMERGENCY_NUMBER_SOURCE_TEST);
@@ -2586,21 +2410,22 @@ index d85017b..d1fec0c 100644
                      emergencyNumberInfo.getEmergencyServiceCategoryBitmaskInternalDial(),
                      emergencyNumberInfo.getEmergencyUrns() != null
 diff --git a/src/java/com/android/internal/telephony/uicc/UiccSlot.java b/src/java/com/android/internal/telephony/uicc/UiccSlot.java
-index d986c93..48680fc 100644
+index 110e953..4b4046a 100644
 --- a/src/java/com/android/internal/telephony/uicc/UiccSlot.java
 +++ b/src/java/com/android/internal/telephony/uicc/UiccSlot.java
-@@ -660,9 +660,11 @@ public class UiccSlot extends Handler {
-     }
- 
-     private Map<Integer, String> getPrintableIccIds() {
--        Map<Integer, String> printableIccIds = mIccIds.entrySet().stream()
+@@ -754,9 +754,12 @@ public class UiccSlot extends Handler {
+         synchronized (mLock) {
+             copyOfIccIdMap = new HashMap<>(mIccIds);
+         }
+-        return copyOfIccIdMap.entrySet().stream()
 -                .collect(Collectors.toMap(Map.Entry::getKey,
 -                        e -> SubscriptionInfo.getPrintableId(e.getValue())));
 +        Map<Integer, String> printableIccIds = new HashMap<>();
-+        for (Map.Entry<Integer, String> entry : mIccIds.entrySet()) {
++        for (Map.Entry<Integer, String> entry : copyOfIccIdMap.entrySet()) {
 +            printableIccIds.put(entry.getKey(),
 +                    SubscriptionInfo.getPrintableId(entry.getValue()));
 +        }
-         return printableIccIds;
++        return printableIccIds;
      }
  
+     /**

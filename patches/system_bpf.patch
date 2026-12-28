@@ -1,26 +1,41 @@
 diff --git a/loader/Loader.cpp b/loader/Loader.cpp
-index 51e9d92..7f07658 100644
+index cde6447..f15748f 100644
 --- a/loader/Loader.cpp
 +++ b/loader/Loader.cpp
-@@ -1006,6 +1006,10 @@ void initLogging() {
- }
+@@ -683,7 +683,9 @@ void vendorBpfLoader() {
+     android::base::InitLogging(const_cast<char**>(argv), &android::base::KernelLogger);
  
- void createBpfFsSubDirectories() {
-+    if (!android::bpf::isBpfSupported()) {
-+        ALOGW("Kernel < 4.9 lacks eBPF; skipping createBpfFsSubDirectories");
-+        return;
-+    }
-     for (const auto& location : android::bpf::locations) {
-         if (android::bpf::createSysFsBpfSubDir(location.prefix)) {
-             exit(120);
-@@ -1014,6 +1018,10 @@ void createBpfFsSubDirectories() {
- }
- 
- void legacyBpfLoader() {
-+    if (!android::bpf::isBpfSupported()) {
-+        ALOGW("Kernel < 4.9 lacks eBPF; skipping legacyBpfLoader");
-+        return;
-+    }
      // Load all ELF objects, create programs and maps, and pin them
-     for (const auto& location : android::bpf::locations) {
-         if (android::bpf::loadAllElfObjects(location)) {
+-    if (android::bpf::loadAllElfObjects()) {
++    if (!android::bpf::isBpfSupported()) {
++        ALOGW("Kernel < 4.9 lacks eBPF; skipping vendorBpfLoader");
++    } else if (android::bpf::loadAllElfObjects()) {
+         ALOGE("=== CRITICAL FAILURE LOADING BPF PROGRAMS FROM /vendor/etc/bpf ===");
+         ALOGE("If this triggers reliably, you're probably missing kernel options or patches.");
+         ALOGE("If this triggers randomly, you might be hitting some memory allocation "
+diff --git a/loader/bpfloader.rs b/loader/bpfloader.rs
+index 34e9b68..bb764f1 100644
+--- a/loader/bpfloader.rs
++++ b/loader/bpfloader.rs
+@@ -671,12 +671,16 @@ fn main() {
+     // Enable logging from libbpf
+     set_print(Some((PrintLevel::Debug, libbpf_print)));
+ 
+-    load_libbpf_progs();
+-    info!("Loading legacy BPF progs");
++    if matches!(kernel_version(), Ok(v) if v < kver(4, 9, 0)) {
++        warn!("Kernel < 4.9 lacks eBPF; skipping libbpf progs");
++    } else {
++        load_libbpf_progs();
++        info!("Loading legacy BPF progs");
+ 
+-    if let Err(e) = create_dir(Path::new("/sys/fs/bpf/vendor")) {
+-        panic!("Error during mkdir /sys/fs/bpf/vendor: {e}");
+-    };
++        if let Err(e) = create_dir(Path::new("/sys/fs/bpf/vendor")) {
++            panic!("Error during mkdir /sys/fs/bpf/vendor: {e}");
++        };
++    }
+ 
+     // SAFETY: Linking in the existing legacy vendor bpfloader functionality.
+     // The following bindgen function can abort() or exit() on failure,

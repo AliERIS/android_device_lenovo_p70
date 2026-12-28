@@ -1,17 +1,17 @@
 diff --git a/build/soong/Android.bp b/build/soong/Android.bp
-index 5536232..3eb9b40 100644
+index 295a6af..225bdb3 100644
 --- a/build/soong/Android.bp
 +++ b/build/soong/Android.bp
-@@ -21,7 +21,7 @@ lineage_generator {
-     name: "generated_kernel_includes",
+@@ -30,7 +30,7 @@ lineage_generator {
+          "    gzip -d $(KERNEL_BUILD_OUT_PREFIX)$(genDir)/kernel-uapi-headers.tar.gz; " +
+          "    tar -xf $(KERNEL_BUILD_OUT_PREFIX)$(genDir)/kernel-uapi-headers.tar -C $(KERNEL_BUILD_OUT_PREFIX)$(genDir); " +
+          "else " +
+-         "    $(PATH_OVERRIDE_SOONG) $(KERNEL_MAKE_CMD) $(KERNEL_MAKE_FLAGS) -C $(TARGET_KERNEL_SOURCE) O=$(KERNEL_BUILD_OUT_PREFIX)$(genDir) ARCH=$(KERNEL_ARCH) $(KERNEL_CROSS_COMPILE) headers_install; " +
++         "    mkdir -p $(KERNEL_BUILD_OUT_PREFIX)$(genDir) && $(PATH_OVERRIDE_SOONG) $(KERNEL_MAKE_CMD) $(KERNEL_MAKE_FLAGS) -C $(TARGET_KERNEL_SOURCE) O=$(KERNEL_BUILD_OUT_PREFIX)$(genDir) ARCH=$(KERNEL_ARCH) $(KERNEL_CROSS_COMPILE) headers_install; " +
+          "fi; " +
+          "vendor/lineage/tools/clean_headers.sh $(KERNEL_BUILD_OUT_PREFIX)$(genDir)",
  
-     // The headers make command
--    cmd: "$(PATH_OVERRIDE_SOONG) $(KERNEL_MAKE_CMD) $(KERNEL_MAKE_FLAGS) -C $(TARGET_KERNEL_SOURCE) O=$(KERNEL_BUILD_OUT_PREFIX)$(genDir) ARCH=$(KERNEL_ARCH) $(KERNEL_CROSS_COMPILE) headers_install && vendor/lineage/tools/clean_headers.sh $(KERNEL_BUILD_OUT_PREFIX)$(genDir)",
-+    cmd: "mkdir -p $(KERNEL_BUILD_OUT_PREFIX)$(genDir) && $(PATH_OVERRIDE_SOONG) $(KERNEL_MAKE_CMD) $(KERNEL_MAKE_FLAGS) -C $(TARGET_KERNEL_SOURCE) O=$(KERNEL_BUILD_OUT_PREFIX)$(genDir) ARCH=$(KERNEL_ARCH) $(KERNEL_CROSS_COMPILE) headers_install && vendor/lineage/tools/clean_headers.sh $(KERNEL_BUILD_OUT_PREFIX)$(genDir)",
- 
-     // Directories that can be imported by a cc_* module generated_headers property
-     export_include_dirs: [
-@@ -104,3 +104,20 @@ cc_library_headers {
+@@ -110,3 +110,20 @@ cc_library_headers {
      name: "prebuilt_kernel_headers",
      defaults: ["prebuilt_kernel_header_defaults"],
  }
@@ -33,12 +33,12 @@ index 5536232..3eb9b40 100644
 +    },
 +}
 diff --git a/config/BoardConfigSoong.mk b/config/BoardConfigSoong.mk
-index ee0764a..a647086 100644
+index 9b0598d..0884060 100644
 --- a/config/BoardConfigSoong.mk
 +++ b/config/BoardConfigSoong.mk
-@@ -99,3 +99,10 @@ ifneq ($(TARGET_INIT_VENDOR_LIB),)
-     $(warning TARGET_INIT_VENDOR_LIB is deprecated, please migrate to soong_config_set,libinit,vendor_init_lib)
-     $(call soong_config_set,libinit,vendor_init_lib,$(TARGET_INIT_VENDOR_LIB))
+@@ -50,3 +50,10 @@ $(call soong_config_set,lineage_charger,density,$(lineage_charger_density))
+ ifneq ($(TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS),)
+     $(call soong_config_set,libui,additional_gralloc_10_usage_bits,$(TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS))
  endif
 +
 +# Shim libs
@@ -48,15 +48,15 @@ index ee0764a..a647086 100644
 +    $(call soong_config_set,lineageGlobalVars,target_ld_shim_libs,$(subst $(_shim_space),:,$(strip $(TARGET_LD_SHIM_LIBS))))
 +endif
 diff --git a/config/common.mk b/config/common.mk
-index 5265427..79d72a0 100644
+index 903fcd0..c3a5f6d 100644
 --- a/config/common.mk
 +++ b/config/common.mk
-@@ -116,7 +116,7 @@ PRODUCT_RESTRICT_VENDOR_FILES := false
+@@ -126,7 +126,7 @@ PRODUCT_RESTRICT_VENDOR_FILES := false
  
  ifneq ($(TARGET_DISABLE_EPPE),true)
  # Require all requested packages to exist
--$(call enforce-product-packages-exist-internal,$(wildcard device/*/$(LINEAGE_BUILD)/$(TARGET_PRODUCT).mk),product_manifest.xml rild Calendar Launcher3 Launcher3Go Launcher3QuickStep Launcher3QuickStepGo android.hidl.memory@1.0-impl.vendor vndk_apex_snapshot_package)
-+$(call enforce-product-packages-exist-internal,$(wildcard device/*/$(LINEAGE_BUILD)/$(TARGET_PRODUCT).mk),product_manifest.xml rild libreference-ril Calendar Launcher3 Launcher3Go Launcher3QuickStep Launcher3QuickStepGo android.hidl.memory@1.0-impl.vendor vndk_apex_snapshot_package)
+-$(call enforce-product-packages-exist-internal,$(lastword $(_include_stack)),product_manifest.xml rild Calendar android.hidl.memory@1.0-impl.vendor vndk_apex_snapshot_package)
++$(call enforce-product-packages-exist-internal,$(lastword $(_include_stack)),product_manifest.xml rild libreference-ril Calendar android.hidl.memory@1.0-impl.vendor vndk_apex_snapshot_package)
  endif
  
  # Bootanimation

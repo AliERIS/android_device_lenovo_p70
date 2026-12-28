@@ -1,8 +1,8 @@
 diff --git a/core/binary.mk b/core/binary.mk
-index d24df5f..fad877f 100644
+index 825d58f..23d707a 100644
 --- a/core/binary.mk
 +++ b/core/binary.mk
-@@ -1360,6 +1360,9 @@ else ifeq ($(call module-in-vendor-or-product),true)
+@@ -1332,6 +1332,9 @@ else ifeq ($(call module-in-vendor-or-product),true)
          my_link_type := native:vendor
          my_warn_types :=
          my_allowed_types := native:vendor native:vndk native:platform_vndk
@@ -12,12 +12,34 @@ index d24df5f..fad877f 100644
      endif
  else ifneq ($(filter $(TARGET_RECOVERY_OUT)/%,$(call get_non_asan_path,$(LOCAL_MODULE_PATH))),)
  my_link_type := native:recovery
-@@ -1670,7 +1673,7 @@ ifeq ($(my_use_clang_lld),true)
-     my_target_global_ldflags += -Wl,--pack-dyn-relocs=none
-   endif
- else
--  my_target_global_ldflags := $($(LOCAL_2ND_ARCH_VAR_PREFIX)CLANG_$(my_prefix)GLOBAL_LDFLAGS)
-+  my_target_global_ldflags := $(filter-out -Wl$(comma)-z$(comma)separate-code,$($(LOCAL_2ND_ARCH_VAR_PREFIX)CLANG_$(my_prefix)GLOBAL_LDFLAGS)) -fuse-ld=gold
- endif # my_use_clang_lld
+diff --git a/core/config.mk b/core/config.mk
+index 46dddb0..fc53e8d 100644
+--- a/core/config.mk
++++ b/core/config.mk
+@@ -774,9 +774,15 @@ endif
+     PRODUCT_COMPATIBLE_PROPERTY
  
- ifeq ($(call module-in-vendor-or-product),true)
+ # TODO: remove all code referencing these, and remove override variables
+-PRODUCT_FULL_TREBLE := true
+-PRODUCT_TREBLE_LINKER_NAMESPACES := true
+-PRODUCT_ENFORCE_VINTF_MANIFEST := true
++ifeq ($(PRODUCT_FULL_TREBLE_OVERRIDE),false)
++  PRODUCT_FULL_TREBLE := false
++  PRODUCT_TREBLE_LINKER_NAMESPACES := false
++  PRODUCT_ENFORCE_VINTF_MANIFEST := false
++else
++  PRODUCT_FULL_TREBLE := true
++  PRODUCT_TREBLE_LINKER_NAMESPACES := true
++  PRODUCT_ENFORCE_VINTF_MANIFEST := true
++endif
+ 
+ # TODO(b/114488870): disallow PRODUCT_FULL_TREBLE_OVERRIDE from being used.
+ .KATI_READONLY := \
+@@ -787,7 +793,6 @@ PRODUCT_ENFORCE_VINTF_MANIFEST := true
+ # TODO(b/114488870): remove all sets of these everywhere, and disallow them to be used
+ $(KATI_obsolete_var PRODUCT_TREBLE_LINKER_NAMESPACES_OVERRIDE,Deprecated.)
+ $(KATI_obsolete_var PRODUCT_ENFORCE_VINTF_MANIFEST_OVERRIDE,Deprecated.)
+-$(KATI_obsolete_var PRODUCT_FULL_TREBLE_OVERRIDE,Deprecated.)
+ 
+ # BOARD_PROPERTY_OVERRIDES_SPLIT_ENABLED can be true only if early-mount of
+ # partitions is supported. But the early-mount must be supported for full

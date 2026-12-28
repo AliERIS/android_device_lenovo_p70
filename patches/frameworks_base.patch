@@ -29,32 +29,39 @@ index 615cc74ef..7d90dbdf3 100644
      }
  
      private void dispatchModeChanged(boolean enabled) {
-diff --git a/services/core/jni/com_android_server_utils_AnrTimer.cpp b/services/core/jni/com_android_server_utils_AnrTimer.cpp
-index 2add5b09f..cf2ce28ba 100644
---- a/services/core/jni/com_android_server_utils_AnrTimer.cpp
-+++ b/services/core/jni/com_android_server_utils_AnrTimer.cpp
-@@ -854,12 +854,23 @@ class AnrTimerService::Timer {
-         return getProcessName(pid);
-     }
+diff --git a/services/core/java/com/android/server/power/hint/HintManagerService.java b/services/core/java/com/android/server/power/hint/HintManagerService.java
+index 9174855b6..8377a42be 100644
+--- a/services/core/java/com/android/server/power/hint/HintManagerService.java
++++ b/services/core/java/com/android/server/power/hint/HintManagerService.java
+@@ -327,12 +327,10 @@ public final class HintManagerService extends SystemService {
+         mPowerHalVersion = 0;
+         mVendorApiLevel = Integer.parseInt(SystemProperties.get(PROPERTY_VENDOR_API_LEVEL, ""));
+         mUsesFmq = false;
+-        if (mPowerHal != null) {
+-            try {
+-                mSupportInfo = getSupportInfo();
+-            } catch (RemoteException e) {
+-                throw new IllegalStateException("Could not contact PowerHAL!", e);
+-            }
++        try {
++            mSupportInfo = getSupportInfo();
++        } catch (RemoteException e) {
++            throw new IllegalStateException("Could not contact PowerHAL!", e);
+         }
+         if (mSupportInfo.headroom.isCpuSupported) {
+             mCpuHeadroomCache = new HeadroomCache<>(2, mSupportInfo.headroom.cpuMinIntervalMillis);
+@@ -366,9 +364,11 @@ public final class HintManagerService extends SystemService {
  
-+    static bool isFreezerSupported() {
-+        static const bool supported = []() {
-+            std::string freezer_path;
-+            if (!CgroupGetControllerPath("freezer", &freezer_path)) {
-+                return false;
-+            }
-+            return access((freezer_path + "/cgroup.freeze").c_str(), F_OK) == 0;
-+        }();
-+        return supported;
-+    }
-+
-     /**
-      * Freeze the process identified here.  Failures are not logged, as they are primarily due
-      * to a process having died (therefore failed to respond).
-      */
-     void maybeFreezeProcess() {
--        if (!freeze || !alive()) return;
-+        if (!freeze || !isFreezerSupported() || !alive()) return;
- 
-         // Construct a unique event ID.  The id*2 spans from the beginning of the freeze to the
-         // end of the freeze.  The id*2+1 spans the period inside the freeze/unfreeze
+     SupportInfo getSupportInfo() throws RemoteException {
+         try {
+-            mPowerHalVersion = mPowerHal.getInterfaceVersion();
+-            if (mPowerHalVersion >= 6) {
+-                return mPowerHal.getSupportInfo();
++            if (mPowerHal != null) {
++                mPowerHalVersion = mPowerHal.getInterfaceVersion();
++                if (mPowerHalVersion >= 6) {
++                    return mPowerHal.getSupportInfo();
++                }
+             }
+         } catch (RemoteException e) {
+             throw new IllegalStateException("Could not contact PowerHAL!", e);

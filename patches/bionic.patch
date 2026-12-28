@@ -1,22 +1,22 @@
 diff --git a/libc/SYSCALLS.TXT b/libc/SYSCALLS.TXT
-index 8c5572e..8a391d7 100644
+index 226ba70..20493f1 100644
 --- a/libc/SYSCALLS.TXT
 +++ b/libc/SYSCALLS.TXT
-@@ -161,7 +161,8 @@ int linkat(int, const char*, int, const char*, int)  all
- int mkdirat(int, const char*, mode_t)  all
- int mknodat(int, const char*, mode_t, dev_t)  all
- ssize_t readlinkat(int, const char*, char*, size_t)  all
--int renameat2(int, const char*, int, const char*, unsigned)  all
-+int __renameat:renameat(int, const char*, int, const char*)  all
-+int __renameat2:renameat2(int, const char*, int, const char*, unsigned)  all
- int symlinkat(const char*, int, const char*)  all
- int unlinkat(int, const char*, int)   all
- int utimensat(int, const char*, const struct timespec times[2], int)  all
+@@ -168,7 +168,8 @@ linkat(int, const char*, int, const char*, int)  all
+ mkdirat(int, const char*, mode_t)  all
+ mknodat(int, const char*, mode_t, dev_t)  all
+ readlinkat(int, const char*, char*, size_t)  all
+-renameat2(int, const char*, int, const char*, unsigned)  all
++__renameat:renameat(int, const char*, int, const char*)  all
++__renameat2:renameat2(int, const char*, int, const char*, unsigned)  all
+ symlinkat(const char*, int, const char*)  all
+ unlinkat(int, const char*, int)   all
+ utimensat(int, const char*, const struct timespec times[2], int)  all
 diff --git a/libc/bionic/ndk_cruft.cpp b/libc/bionic/ndk_cruft.cpp
-index b15a317..93767d4 100644
+index bc06d9d..8bd6bdf 100644
 --- a/libc/bionic/ndk_cruft.cpp
 +++ b/libc/bionic/ndk_cruft.cpp
-@@ -346,10 +346,13 @@ size_t dlmalloc_usable_size(void* ptr) {
+@@ -353,10 +353,13 @@ size_t dlmalloc_usable_size(void* ptr) {
  }
  
  // In L we added a public pthread_gettid_np, but some apps were using the private API.
@@ -65,7 +65,7 @@ index 89786f7..8018776 100644
 +  return rc;
  }
 diff --git a/libc/libc.map.txt b/libc/libc.map.txt
-index 86dcc39..635eff8 100644
+index 3e9f850..c8a7097 100644
 --- a/libc/libc.map.txt
 +++ b/libc/libc.map.txt
 @@ -122,6 +122,7 @@ LIBC {
@@ -76,7 +76,7 @@ index 86dcc39..635eff8 100644
      __ptrace; # arm x86
      __putlong;
      __putshort;
-@@ -1745,7 +1746,6 @@ LIBC_PRIVATE {
+@@ -1751,7 +1752,6 @@ LIBC_PRIVATE {
      __page_size; # arm x86
      __popcount_tab; # arm
      __popcountsi2; # arm x86
@@ -84,8 +84,44 @@ index 86dcc39..635eff8 100644
      __sclose; # arm x86
      __sdidinit; # arm x86
      __set_errno; # arm x86
+diff --git a/libc/upstream-openbsd/android/include/arc4random.h b/libc/upstream-openbsd/android/include/arc4random.h
+index 1940398..57879b7 100644
+--- a/libc/upstream-openbsd/android/include/arc4random.h
++++ b/libc/upstream-openbsd/android/include/arc4random.h
+@@ -41,8 +41,19 @@ static inline void _getentropy_fail(void) {
+   async_safe_fatal("getentropy failed: %m");
+ }
+ 
++static int g_has_wipeonfork = 1;
++
+ static inline void _rs_forkdetect(void) {
+-  // Not needed thanks to the MADV_WIPEONFORK below.
++  if (!g_has_wipeonfork) {
++    static pid_t _rs_pid = 0;
++    pid_t pid = getpid();
++    if (_rs_pid == 0 || _rs_pid != pid) {
++      _rs_pid = pid;
++      if (rs) {
++        memset(rs, 0, sizeof(*rs));
++      }
++    }
++  }
+ }
+ 
+ static inline int _rs_allocate(struct _rs** rsp, struct _rsx** rsxp) {
+@@ -60,8 +71,9 @@ static inline int _rs_allocate(struct _rs** rsp, struct _rsx** rsxp) {
+   }
+ 
+   // Equivalent to OpenBSD's minherit(MAP_INHERIT_ZERO).
++  // Pre-4.14 kernels (Linux 3.10.108) lack MADV_WIPEONFORK; fall back to PID check.
+   if (madvise(p, size, MADV_WIPEONFORK) == -1) {
+-    async_safe_fatal("arc4random data MADV_WIPEONFORK failed: %m");
++    g_has_wipeonfork = 0;
+   }
+ 
+   // Give the allocation a name to make tombstones more intelligible.
 diff --git a/linker/Android.bp b/linker/Android.bp
-index 4863b92..adb521c 100644
+index 5970dea..b178f44 100644
 --- a/linker/Android.bp
 +++ b/linker/Android.bp
 @@ -76,6 +76,7 @@ cc_object {
@@ -93,26 +129,19 @@ index 4863b92..adb521c 100644
  cc_defaults {
      name: "linker_defaults",
 +    defaults: ["shim_libs_defaults"],
-     arch: {
-         arm: {
-             cflags: ["-D__work_around_b_24465209__"],
+ 
+     cflags: linker_common_flags,
+     asflags: linker_common_flags,
 diff --git a/linker/linker.cpp b/linker/linker.cpp
-index 8f78915..ddf15fe 100644
+index 29e67ce..13efef9 100644
 --- a/linker/linker.cpp
 +++ b/linker/linker.cpp
-@@ -690,6 +690,77 @@ typedef linked_list_t<soinfo> SoinfoLinkedList;
+@@ -694,6 +694,66 @@ typedef linked_list_t<soinfo> SoinfoLinkedList;
  typedef linked_list_t<const char> StringLinkedList;
  typedef std::vector<LoadTask*> LoadTaskList;
  
 +#ifdef LD_SHIM_LIBS
-+// g_ld_all_shim_libs maintains the references to memory as it used
-+// in the soinfo structures and in the g_active_shim_libs list.
 +static std::vector<ShimDescriptor> g_ld_all_shim_libs;
-+
-+// g_active_shim_libs are all shim libs that are still eligible
-+// to be loaded. We must remove a shim lib from the list before
-+// we load the library to avoid recursive loops (load shim libA
-+// for libB where libA also links against libB).
 +static linked_list_t<const ShimDescriptor> g_active_shim_libs;
 +
 +static void reset_g_active_shim_libs(void) {
@@ -128,16 +157,12 @@ index 8f78915..ddf15fe 100644
 +    for (const auto& pair : android::base::Split(path, ":")) {
 +      std::vector<std::string> pieces = android::base::Split(pair, "|");
 +      if (pieces.size() != 2) continue;
-+      // If the path can be resolved, resolve it
 +      char buf[PATH_MAX];
 +      std::string resolved_path = pieces[0];
 +      if (access(pieces[0].c_str(), R_OK) != 0) {
 +        if (errno == ENOENT) {
-+          // no need to test for non-existing path. skip.
 +          continue;
 +        }
-+        // If not accessible, don't call realpath as it will just cause
-+        // SELinux denial spam. Use the path unresolved.
 +      } else if (realpath(pieces[0].c_str(), buf) != nullptr) {
 +        resolved_path = buf;
 +      }
@@ -178,9 +203,9 @@ index 8f78915..ddf15fe 100644
  enum walk_action_result_t : uint32_t {
    kWalkStop = 0,
    kWalkContinue = 1,
-@@ -1313,6 +1384,12 @@ static bool load_library(android_namespace_t* ns,
-     load_tasks->push_back(LoadTask::create(name, si, ns, task->get_readers_map()));
-   });
+@@ -1309,6 +1369,12 @@ static bool load_library(android_namespace_t* ns,
+     }
+   }
  
 +#ifdef LD_SHIM_LIBS
 +  for_each_matching_shim(realpath.c_str(), [&](const char* name) {
@@ -191,7 +216,7 @@ index 8f78915..ddf15fe 100644
    return true;
  }
  
-@@ -2239,6 +2316,9 @@ void* do_dlopen(const char* name, int flags,
+@@ -2240,6 +2306,9 @@ void* do_dlopen(const char* name, int flags,
      }
    }
    ProtectedDataGuard guard;
@@ -202,10 +227,10 @@ index 8f78915..ddf15fe 100644
    loading_trace.End();
  
 diff --git a/linker/linker.h b/linker/linker.h
-index 7afa0d7..55ebaf7 100644
+index 80ee00d..9242808 100644
 --- a/linker/linker.h
 +++ b/linker/linker.h
-@@ -42,6 +42,10 @@
+@@ -43,6 +43,10 @@
  #include "linker_logger.h"
  #include "linker_soinfo.h"
  
@@ -216,7 +241,7 @@ index 7afa0d7..55ebaf7 100644
  #include <string>
  #include <vector>
  
-@@ -81,6 +85,22 @@ soinfo* find_containing_library(const void* p);
+@@ -78,6 +82,22 @@ soinfo* find_containing_library(const void* p);
  
  int open_executable(const char* path, off64_t* file_offset, std::string* realpath);
  
@@ -240,10 +265,10 @@ index 7afa0d7..55ebaf7 100644
  void do_android_update_LD_LIBRARY_PATH(const char* ld_library_path);
  void* do_dlopen(const char* name,
 diff --git a/linker/linker_main.cpp b/linker/linker_main.cpp
-index f65f82d..460c523 100644
+index ce1337c..11ccfff 100644
 --- a/linker/linker_main.cpp
 +++ b/linker/linker_main.cpp
-@@ -410,6 +410,11 @@ static ElfW(Addr) linker_main(KernelArgumentBlock& args, const char* exe_to_load
+@@ -431,6 +431,11 @@ static ElfW(Addr) linker_main(KernelArgumentBlock& args, const char* exe_to_load
    parse_LD_LIBRARY_PATH(ldpath_env);
    parse_LD_PRELOAD(ldpreload_env);
  
@@ -255,7 +280,7 @@ index f65f82d..460c523 100644
    std::vector<android_namespace_t*> namespaces = init_default_namespaces(exe_info.path.c_str());
  
    if (!si->prelink_image()) __linker_cannot_link(g_argv[0]);
-@@ -435,6 +440,12 @@ static ElfW(Addr) linker_main(KernelArgumentBlock& args, const char* exe_to_load
+@@ -456,6 +461,12 @@ static ElfW(Addr) linker_main(KernelArgumentBlock& args, const char* exe_to_load
      ++ld_preloads_count;
    }
  
@@ -265,6 +290,6 @@ index f65f82d..460c523 100644
 +  });
 +#endif
 +
-   for_each_dt_needed(si, [&](const char* name) {
-     needed_library_name_list.push_back(name);
-   });
+   for (const ElfW(Dyn)* d = si->dynamic; d->d_tag != DT_NULL; ++d) {
+     if (d->d_tag == DT_NEEDED) {
+       const char* name = fix_dt_needed(si->get_string(d->d_un.d_val), si->get_realpath());

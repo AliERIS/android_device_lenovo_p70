@@ -1,0 +1,26 @@
+diff --git a/libril/Android.bp b/libril/Android.bp
+index 1a8cbec..4956bf1 100644
+--- a/libril/Android.bp
++++ b/libril/Android.bp
+@@ -77,4 +77,8 @@ cc_library_shared {
+     sanitize: {
+         misc_undefined: ["integer"],
+     },
++    enabled: select(soong_config_variable("ril", "provides_libril"), {
++        true: false,
++        default: true,
++    }),
+ }
+diff --git a/reference-ril/Android.bp b/reference-ril/Android.bp
+index 9abd997..41d5c4f 100644
+--- a/reference-ril/Android.bp
++++ b/reference-ril/Android.bp
+@@ -56,4 +56,8 @@ cc_library_shared {
+         "-DRIL_SHLIB",
+     ],
+     vendor: true,
++    enabled: select(soong_config_variable("ril", "provides_libril"), {
++        true: false,
++        default: true,
++    }),
+ }

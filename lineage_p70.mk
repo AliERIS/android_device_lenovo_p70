@@ -20,8 +20,8 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 # Inherit from AOSP product configuration
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 
-# Inherit LineageOS common product configuration
-$(call inherit-product, vendor/lineage/config/common_full_phone.mk)
+# Inherit LineageOS mini phone configuration to fit 2048 MB /system partition
+$(call inherit-product, vendor/lineage/config/common_mini_phone.mk)
 
 # Call device specific makefile
 $(call inherit-product, device/lenovo/p70/device.mk)

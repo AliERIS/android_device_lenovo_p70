@@ -1,5 +1,5 @@
 diff --git a/server/Android.bp b/server/Android.bp
-index e77554b..4b52dc8 100644
+index 78d1f1d..39e801d 100644
 --- a/server/Android.bp
 +++ b/server/Android.bp
 @@ -46,6 +46,9 @@ cc_library_static {
@@ -121,7 +121,7 @@ index e9ea5ef..3fdfda6 100644
              bool isActive = !strcmp("active", state);
              int64_t processTimestamp = (timestamp == nullptr) ? 0 : strtoll(timestamp, nullptr, 10);
 diff --git a/server/NetworkController.cpp b/server/NetworkController.cpp
-index 6f14d51..77feaab 100644
+index 90109ed..cc906a1 100644
 --- a/server/NetworkController.cpp
 +++ b/server/NetworkController.cpp
 @@ -42,6 +42,7 @@
@@ -129,10 +129,10 @@ index 6f14d51..77feaab 100644
  #include "UnreachableNetwork.h"
  #include "VirtualNetwork.h"
 +#include "bpf/BpfUtils.h"
+ #include "log/log.h"
  #include "netdutils/DumpWriter.h"
  #include "netdutils/Utils.h"
- #include "netid_client.h"
-@@ -153,12 +154,14 @@ NetworkController::NetworkController() :
+@@ -158,12 +159,14 @@ NetworkController::NetworkController() :
      // TODO: perhaps only remove the clsact on the interface which is added by
      // RouteController::addInterfaceToPhysicalNetwork. Currently, the netd only
      // attach the clsact to the interface for the physical network.
@@ -154,7 +154,7 @@ index 6f14d51..77feaab 100644
          }
      }
 diff --git a/server/RouteController.cpp b/server/RouteController.cpp
-index e1ff469..452525c 100644
+index 34d0104..15feafb 100644
 --- a/server/RouteController.cpp
 +++ b/server/RouteController.cpp
 @@ -32,6 +32,7 @@

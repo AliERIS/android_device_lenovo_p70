@@ -1,5 +1,5 @@
 diff --git a/liblog/liblog.map.txt b/liblog/liblog.map.txt
-index 440e7df..c246138 100644
+index 7e265c5..4a6bc17 100644
 --- a/liblog/liblog.map.txt
 +++ b/liblog/liblog.map.txt
 @@ -8,6 +8,7 @@ LIBLOG {
@@ -11,7 +11,7 @@ index 440e7df..c246138 100644
      *;
  };
 diff --git a/liblog/logger_write.cpp b/liblog/logger_write.cpp
-index 2ed4887..b4ed5a9 100644
+index 3752fb7..633d3a9 100644
 --- a/liblog/logger_write.cpp
 +++ b/liblog/logger_write.cpp
 @@ -27,6 +27,7 @@
@@ -22,9 +22,9 @@ index 2ed4887..b4ed5a9 100644
  #endif
  
  #include <atomic>
-@@ -578,3 +579,28 @@ int __android_log_security_bswrite(int32_t tag, const char* payload) {
- 
-   return write_to_log(LOG_ID_SECURITY, vec, 4);
+@@ -531,3 +532,28 @@ int __android_log_bswrite(int32_t tag, const char* str) {
+ int __android_log_security_bswrite(int32_t tag, const char* str) {
+   return __android_log_buf_bswrite(LOG_ID_SECURITY, tag, str);
  }
 +
 +#ifndef __unused

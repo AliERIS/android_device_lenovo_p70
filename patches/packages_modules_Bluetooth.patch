@@ -1,8 +1,8 @@
-diff --git a/system/gd/hci/controller.cc b/system/gd/hci/controller.cc
-index 925f1cc..49501ed 100644
---- a/system/gd/hci/controller.cc
-+++ b/system/gd/hci/controller.cc
-@@ -379,6 +379,12 @@ struct Controller::impl {
+diff --git a/system/gd/hci/controller_impl.cc b/system/gd/hci/controller_impl.cc
+index 69b2294..226c840 100644
+--- a/system/gd/hci/controller_impl.cc
++++ b/system/gd/hci/controller_impl.cc
+@@ -372,6 +372,12 @@ struct ControllerImpl::impl {
      auto complete_view = ReadLocalExtendedFeaturesCompleteView::Create(view);
      ASSERT(complete_view.IsValid());
      ErrorCode status = complete_view.GetStatus();
@@ -15,3 +15,17 @@ index 925f1cc..49501ed 100644
      log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
      uint8_t page_number = complete_view.GetPageNumber();
      extended_lmp_features_array_.push_back(complete_view.GetExtendedLmpFeatures());
+diff --git a/system/gd/hci/hci_layer.cc b/system/gd/hci/hci_layer.cc
+index 0ab2036..5275820 100644
+--- a/system/gd/hci/hci_layer.cc
++++ b/system/gd/hci/hci_layer.cc
+@@ -255,7 +255,8 @@ struct HciLayer::impl {
+     using WaitingFor = CommandQueueEntry::WaitingFor;
+     WaitingFor waiting_for = command_queue_.front().waiting_for_;
+     CommandStatusView status_view = CommandStatusView::Create(event);
+-    if (is_vendor_specific && (is_status && waiting_for == WaitingFor::COMPLETE) &&
++    if ((is_vendor_specific || op_code == OpCode::READ_DEFAULT_ERRONEOUS_DATA_REPORTING) &&
++        (is_status && waiting_for == WaitingFor::COMPLETE) &&
+         (status_view.IsValid() && status_view.GetStatus() == ErrorCode::UNKNOWN_HCI_COMMAND)) {
+       // If this is a command status of a vendor specific command, and command complete is expected,
+       // we can't treat this as hard failure since we have no way of probing this lack of support at

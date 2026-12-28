@@ -1,9 +1,9 @@
 diff --git a/adb.h b/adb.h
-index 4516d3c..0c03884 100644
+index 5fc3f20..9639e26 100644
 --- a/adb.h
 +++ b/adb.h
-@@ -209,6 +209,7 @@ extern const char* adb_device_banner;
- #define ABB_ARG_DELIMETER ('\0')
+@@ -205,6 +205,7 @@ extern const char* adb_device_banner;
+ #define ABB_ARG_DELIMITER ('\0')
  
  #if !ADB_HOST
 +#define USB_ADB_PATH "/dev/android_adb"
@@ -11,10 +11,10 @@ index 4516d3c..0c03884 100644
  #define USB_FFS_ADB_EP(x) USB_FFS_ADB_PATH #x
  
 diff --git a/daemon/main.cpp b/daemon/main.cpp
-index 0d8c821..4fe9822 100644
+index 87e56dd..794eb5f 100644
 --- a/daemon/main.cpp
 +++ b/daemon/main.cpp
-@@ -254,7 +254,8 @@ int adbd_main() {
+@@ -256,7 +256,8 @@ int adbd_main() {
      bool is_usb = false;
  
  #if defined(__ANDROID__)
@@ -25,7 +25,7 @@ index 0d8c821..4fe9822 100644
          usb_init();
          is_usb = true;
 diff --git a/daemon/usb.cpp b/daemon/usb.cpp
-index bd881c7..93645ee 100644
+index f442961..7fbe679 100644
 --- a/daemon/usb.cpp
 +++ b/daemon/usb.cpp
 @@ -32,6 +32,7 @@

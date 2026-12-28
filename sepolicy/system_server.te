@@ -130,8 +130,9 @@ allow system_server ctl_ipod_prop:property_service set;
 # Operation : Migration
 # Purpose : access to atcid from system server for GPS AT Command.
 allow system_server atci_service:unix_dgram_socket sendto;
-allow system_server atci_service:dir write;
-allow system_server atci_service:dir add_name;
+# Disallowed in Android 16 (domain:dir { write add_name })
+# allow system_server atci_service:dir write;
+# allow system_server atci_service:dir add_name;
 
 # Date: WK14.43
 # Operation : Migration

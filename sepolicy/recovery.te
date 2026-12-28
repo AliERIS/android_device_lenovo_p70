@@ -32,24 +32,24 @@ allow recovery rootfs:dir *;
 #allow recovery logo_device:chr_file *;
 #allow recovery preloader_device:chr_file *;
 #allow recovery uboot_device:chr_file *;
-allow recovery init:dir *;
-allow recovery init:file ~{ execute_no_trans execute entrypoint };
-allow recovery init:lnk_file *;
-allow recovery kernel:dir *;
-allow recovery kernel:file ~{ execute_no_trans execute entrypoint };
-allow recovery kernel:lnk_file *;
+allow recovery init:dir r_dir_perms;
+allow recovery init:file rw_file_perms;
+allow recovery init:lnk_file r_file_perms;
+allow recovery kernel:dir r_dir_perms;
+allow recovery kernel:file rw_file_perms;
+allow recovery kernel:lnk_file r_file_perms;
 
 
 # Date : WK14.41
 # Operation : Migration 
 # Purpose : Block full update
-allow recovery healthd:dir *;
-allow recovery healthd:file ~{ execute_no_trans execute entrypoint };
-allow recovery healthd:lnk_file *;
+allow recovery healthd:dir r_dir_perms;
+allow recovery healthd:file rw_file_perms;
+allow recovery healthd:lnk_file r_file_perms;
 dontaudit recovery self:capability sys_ptrace;
-allow recovery ueventd:dir *;
-allow recovery ueventd:file ~{ execute_no_trans execute entrypoint };
-allow recovery ueventd:lnk_file *;
+allow recovery ueventd:dir r_dir_perms;
+allow recovery ueventd:file rw_file_perms;
+allow recovery ueventd:lnk_file r_file_perms;
 
 # Date : WK14.42
 # Operation : Migration 
@@ -64,9 +64,9 @@ allow recovery ueventd:lnk_file *;
 #allow recovery apk_data_file:lnk_file *;
 
 userdebug_or_eng(`
-  allow recovery su:dir *;
+  allow recovery su:dir r_dir_perms;
 #  allow recovery su:file *;
-  allow recovery su:lnk_file *;
+  allow recovery su:lnk_file r_file_perms;
 ')
 
 # Date : WK14.43

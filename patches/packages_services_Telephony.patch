@@ -1,8 +1,8 @@
 diff --git a/src/com/android/phone/PhoneInterfaceManager.java b/src/com/android/phone/PhoneInterfaceManager.java
-index 69a9514..d0d7e55 100644
+index 3848b1f..8bd524e 100644
 --- a/src/com/android/phone/PhoneInterfaceManager.java
 +++ b/src/com/android/phone/PhoneInterfaceManager.java
-@@ -1507,7 +1507,7 @@ public class PhoneInterfaceManager extends ITelephony.Stub {
+@@ -1418,7 +1418,7 @@ public class PhoneInterfaceManager extends ITelephony.Stub {
                          ModemActivityInfo info = (ModemActivityInfo) ar.result;
                          if (isModemActivityInfoValid(info)) {
                              mergeModemActivityInfo(info);

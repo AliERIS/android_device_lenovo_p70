@@ -22,7 +22,7 @@ type audiocmdservice_atci ,domain;
 # ==============================================
 allow audiocmdservice_atci mediaserver:binder call;
 allow audiocmdservice_atci mediaserver:chr_file { read write ioctl open create setattr append };
-allow audiocmdservice_atci mediaserver:dir { write add_name search };
+allow audiocmdservice_atci mediaserver:dir r_dir_perms;
 allow audiocmdservice_atci nvram_device:blk_file { read write open };
 allow audiocmdservice_atci mmcblk0_block_device:blk_file { read write };
 

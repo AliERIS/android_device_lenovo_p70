@@ -30,7 +30,7 @@ binder_use(ged_srv)
 
 allow {
     appdomain
-    -isolated_app
+    -isolated_app_all
     -ephemeral_app
     bootanim
     cameraserver
@@ -48,7 +48,7 @@ allow {
 
 allowxperm {
     appdomain
-    -isolated_app
+    -isolated_app_all
     -ephemeral_app
     bootanim
     cameraserver

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-LOS_ROOT="${1:-los22}"
+LOS_ROOT="${1:-los23}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ ! -d "$LOS_ROOT/.repo" ]]; then
   echo "HATA: '$LOS_ROOT' geçerli bir LineageOS repo kökü değil (.repo bulunamadı)." >&2
-  echo "Kullanım: $0 [los22_yolu] [--reverse]" >&2
+  echo "Kullanım: $0 [los23_yolu] [--reverse]" >&2
   exit 1
 fi
 
@@ -27,6 +27,7 @@ declare -a PATCHES=(
   "frameworks/opt/telephony:frameworks_opt_telephony.patch"
   "hardware/interfaces:hardware_interfaces.patch"
   "hardware/libhardware:hardware_libhardware.patch"
+  "hardware/ril:hardware_ril.patch"
   "packages/apps/Camera2:packages_apps_Camera2.patch"
   "packages/apps/FMRadio:packages_apps_FMRadio.patch"
   "packages/apps/Settings:packages_apps_Settings.patch"
@@ -36,11 +37,12 @@ declare -a PATCHES=(
   "packages/modules/NetworkStack:packages_modules_NetworkStack.patch"
   "packages/modules/adb:packages_modules_adb.patch"
   "packages/services/Telephony:packages_services_Telephony.patch"
-  "platform_testing:platform_testing.patch"
   "system/bpf:system_bpf.patch"
   "system/connectivity/wificond:system_connectivity_wificond.patch"
   "system/core:system_core.patch"
+  "system/hwservicemanager:system_hwservicemanager.patch"
   "system/libhidl:system_libhidl.patch"
+  "system/linkerconfig:system_linkerconfig.patch"
   "system/logging:system_logging.patch"
   "system/media:system_media.patch"
   "system/memory/libion:system_memory_libion.patch"

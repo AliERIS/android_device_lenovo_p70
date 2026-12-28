@@ -1,5 +1,5 @@
 diff --git a/transport/ServiceManagement.cpp b/transport/ServiceManagement.cpp
-index b5e02df..a16080d 100644
+index 447701f..3c32062 100644
 --- a/transport/ServiceManagement.cpp
 +++ b/transport/ServiceManagement.cpp
 @@ -928,13 +928,11 @@ sp<::android::hidl::base::V1_0::IBase> getRawServiceInternal(const std::string&

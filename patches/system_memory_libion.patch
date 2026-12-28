@@ -1,5 +1,5 @@
 diff --git a/ion.c b/ion.c
-index cce583a..abc1e18 100644
+index 5ae34ad..0e4b60c 100644
 --- a/ion.c
 +++ b/ion.c
 @@ -111,6 +111,7 @@ int ion_alloc(int fd, size_t len, size_t align, unsigned int heap_mask, unsigned

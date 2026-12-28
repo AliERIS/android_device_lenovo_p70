@@ -1,11 +1,11 @@
 diff --git a/DnsProxyListener.cpp b/DnsProxyListener.cpp
-index 04c5921..3066907 100644
+index 7987510..8ba6bc1 100644
 --- a/DnsProxyListener.cpp
 +++ b/DnsProxyListener.cpp
-@@ -690,6 +690,11 @@ IsUidBlockedFn resolveIsUidNetworkingBlockedFn() {
-     }
-     const int ret = (*ADnsHelper_init)();
+@@ -709,6 +709,11 @@ IsUidBlockedFn resolveIsUidNetworkingBlockedFn() {
      if (ret) {
+         // On S/Sv2 this can fail if tethering apex is too old, ignore it.
+         if (ret == -EOPNOTSUPP && !isAtLeastT()) return nullptr;
 +        if (ret == -ENOENT || ret == -ENOSYS || ret == -EOPNOTSUPP) {
 +            LOG(WARNING) << __func__ << ": ADnsHelper_init unsupported (" << strerror(-ret)
 +                         << "); skipping UID network blocking";
