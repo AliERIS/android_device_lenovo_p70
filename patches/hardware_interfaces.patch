@@ -360,10 +360,68 @@ index 91d9b0d..950bb1a 100644
      name: "android.hardware.graphics.composer@2.1-service",
      defaults: ["hidl_defaults"],
 diff --git a/graphics/composer/2.1/utils/hwc2on1adapter/HWC2On1Adapter.cpp b/graphics/composer/2.1/utils/hwc2on1adapter/HWC2On1Adapter.cpp
-index f14cbc7..ab97da3 100644
+index f14cbc7..eac94a3 100644
 --- a/graphics/composer/2.1/utils/hwc2on1adapter/HWC2On1Adapter.cpp
 +++ b/graphics/composer/2.1/utils/hwc2on1adapter/HWC2On1Adapter.cpp
-@@ -1217,6 +1217,18 @@ bool HWC2On1Adapter::Display::prepare() {
+@@ -23,7 +23,11 @@
+ #define ATRACE_TAG ATRACE_TAG_GRAPHICS
+ 
+ 
++#include <errno.h>
++#include <fcntl.h>
+ #include <inttypes.h>
++#include <string.h>
++#include <unistd.h>
+ 
+ #include <algorithm>
+ #include <chrono>
+@@ -918,6 +922,20 @@ static int getHwc1PowerMode(PowerMode mode) {
+     }
+ }
+ 
++static void setKernelEarlySuspend(bool suspend) {
++    int fd = open("/sys/power/early_suspend", O_WRONLY | O_CLOEXEC);
++    if (fd < 0) {
++        ALOGW("Failed to open /sys/power/early_suspend: %s", strerror(errno));
++        return;
++    }
++    const char* val = suspend ? "mem\n" : "on\n";
++    if (write(fd, val, strlen(val)) < 0) {
++        ALOGW("Failed to write '%s' to /sys/power/early_suspend: %s",
++                suspend ? "mem" : "on", strerror(errno));
++    }
++    close(fd);
++}
++
+ Error HWC2On1Adapter::Display::setPowerMode(PowerMode mode) {
+     if (!isValid(mode)) {
+         return Error::BadParameter;
+@@ -928,6 +946,12 @@ Error HWC2On1Adapter::Display::setPowerMode(PowerMode mode) {
+ 
+     std::unique_lock<std::recursive_mutex> lock(mStateMutex);
+ 
++    const bool wakeDisplay = (mode == PowerMode::On || mode == PowerMode::Doze);
++    if (mHwc1Id == 0 && wakeDisplay) {
++        // Resume kernel display/touchscreen drivers before HWC1 & SurfaceFlinger render.
++        setKernelEarlySuspend(false);
++    }
++
+     int error = 0;
+     if (mDevice.mHwc1MinorVersion < 4) {
+         error = mDevice.mHwc1Device->blank(mDevice.mHwc1Device, mHwc1Id,
+@@ -939,6 +963,11 @@ Error HWC2On1Adapter::Display::setPowerMode(PowerMode mode) {
+     ALOGE_IF(error != 0, "setPowerMode: Failed to set power mode on HWC1 (%d)",
+             error);
+ 
++    if (mHwc1Id == 0 && !wakeDisplay) {
++        // Suspend kernel display/touchscreen drivers after SurfaceFlinger & HWC1 stop.
++        setKernelEarlySuspend(true);
++    }
++
+     ALOGV("[%" PRIu64 "] setPowerMode(%s)", mId, to_string(mode).c_str());
+     mPowerMode = mode;
+     return Error::None;
+@@ -1217,6 +1246,18 @@ bool HWC2On1Adapter::Display::prepare() {
          return false;
      }
  
@@ -382,7 +440,7 @@ index f14cbc7..ab97da3 100644
      allocateRequestedContents();
      assignHwc1LayerIds();
  
-@@ -2511,6 +2523,25 @@ Error HWC2On1Adapter::setAllDisplays() {
+@@ -2511,6 +2552,25 @@ Error HWC2On1Adapter::setAllDisplays() {
                  mHwc1Contents.data());
      }
  

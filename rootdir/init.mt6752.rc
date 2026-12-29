@@ -757,6 +757,8 @@ on boot
     # Smartbook Handler Framework
     chown system system /sys/power/sb_state
     chmod 0660 /sys/power/sb_state
+    chown system system /sys/power/early_suspend
+    chmod 0660 /sys/power/early_suspend
 
     # HMP CPU hotplug strategy
     chown system system /proc/hps/num_base_perf_serv

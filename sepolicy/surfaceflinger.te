@@ -82,4 +82,5 @@ allow surfaceflinger pq_service:service_manager { find };
 # O
 allow surfaceflinger proc:file { write ioctl };
 allow surfaceflinger guiext-server_service:service_manager find;
+allow surfaceflinger sysfs_power:file rw_file_perms;
 
