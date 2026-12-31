@@ -177,7 +177,7 @@ PRODUCT_PACKAGES += \
 
 # Memtrack HAL
 PRODUCT_PACKAGES += \
-    android.hardware.memtrack@1.0-impl
+    android.hardware.memtrack-service.example
 
 # Power HAL
 PRODUCT_PACKAGES += \
@@ -186,8 +186,7 @@ PRODUCT_PACKAGES += \
 
 # Light & Sensors HAL
 PRODUCT_PACKAGES += \
-    android.hardware.light@2.0-impl \
-    android.hardware.light@2.0-service \
+    android.hardware.light-service.lineage \
     android.hardware.sensors@1.0-impl \
     android.hardware.sensors@1.0-service
 
@@ -225,6 +224,7 @@ PRODUCT_CFI_INCLUDE_PATHS += \
     hardware/lenovo/p70/wlan/wpa_supplicant_8_lib
 
 PRODUCT_PACKAGES += \
+    P70Tuner \
     Stk
 
 DEVICE_PACKAGE_OVERLAYS := $(LOCAL_PATH)/overlay

@@ -1,5 +1,6 @@
 # system.prop for Lenovo P70 (MT6752)
 ro.hardware=mt6752
+ro.treble.enabled=false
 ro.zygote.preload.enable=1
 service.adb.root=1
 

@@ -34,7 +34,7 @@ include $(BUILD_SHARED_LIBRARY)
 
 include $(CLEAR_VARS)
 LOCAL_SRC_FILES := libshim_audio.cpp
-LOCAL_SHARED_LIBRARIES := libaudioclient
+LOCAL_SHARED_LIBRARIES := libaudioclient libaudiobase
 LOCAL_HEADER_LIBRARIES := libaudio_system_headers
 LOCAL_MODULE := libshim_audio
 LOCAL_MODULE_TAGS := optional
@@ -63,4 +63,21 @@ LOCAL_SHARED_LIBRARIES := liblogwrap
 LOCAL_MODULE := libshim_logwrap
 LOCAL_MODULE_TAGS := optional
 LOCAL_MULTILIB := both
+LOCAL_OVERRIDES_MODULES := \
+    AvatarPicker \
+    Backgrounds \
+    BuiltInPrintService \
+    Canvas \
+    DeviceAsWebcam \
+    DeviceDiagnostics \
+    EasterEgg \
+    EmergencyInfo \
+    LiveWallpapersPicker \
+    NotoSerifCJK-Regular.ttc \
+    PhotoTable \
+    PrintSpooler \
+    QuickAccessWallet \
+    ThemePicker \
+    simpleperf \
+    vim
 include $(BUILD_SHARED_LIBRARY)

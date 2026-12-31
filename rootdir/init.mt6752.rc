@@ -773,6 +773,22 @@ on boot
     chmod 0660 /proc/cpufreq/cpufreq_limited_by_hevc
     chown system system /proc/cpufreq/cpufreq_limited_max_freq_by_user
     chmod 0660 /proc/cpufreq/cpufreq_limited_max_freq_by_user
+    chown system system /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+    chmod 0664 /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+    chown system system /sys/devices/system/cpu/cpu0/cpufreq/scaling_setspeed
+    chmod 0664 /sys/devices/system/cpu/cpu0/cpufreq/scaling_setspeed
+
+    # GPU freq & Mali DVFS
+    chown system system /proc/gpufreq/gpufreq_opp_freq
+    chmod 0664 /proc/gpufreq/gpufreq_opp_freq
+    chown system system /proc/gpufreq/gpufreq_opp_max_freq
+    chmod 0664 /proc/gpufreq/gpufreq_opp_max_freq
+    chown system system /proc/mali/dvfs_enable
+    chmod 0664 /proc/mali/dvfs_enable
+    chown system system /proc/mali/dvfs_freq
+    chmod 0664 /proc/mali/dvfs_freq
+    chown system system /proc/mali/dvfs_threshold
+    chmod 0664 /proc/mali/dvfs_threshold
 
 ##Netlog tool
     #change permissions about terminal

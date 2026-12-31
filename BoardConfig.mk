@@ -158,6 +158,10 @@ BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
 BUILD_BROKEN_ENFORCE_SYSPROP_OWNER := true
 BUILD_BROKEN_TREBLE_SYSPROP_NEVERALLOW := true
 
+# Android 17 legacy HAL support (ION kernel driver + Gralloc 2.0 mapper)
+$(call soong_config_set_bool,libion,legacy_impl,true)
+$(call soong_config_set_bool,libui,legacy_gralloc,true)
+
 # Keep /system within 2048 MB eMMC partition with uncompressed APEXes
 DEXPREOPT_DISABLED_MODULES += \
     Settings \

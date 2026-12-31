@@ -1,2 +1,2 @@
-# Ensure ueventd loads legacy /ueventd.mt6752.rc on Android 12
-ro.product.first_api_level=27
+# ro.product.first_api_level=21 is provided by product_launched_with_l.mk
+# (used by ueventd legacy /ueventd.mt6752.rc loading).

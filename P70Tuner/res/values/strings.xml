@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">P70 Tuner</string>
+    <string name="subtitle">MT6752 CPU &amp; Mali-T760 GPU Kontrol</string>
+    <string name="live_telemetry">Anlık Durum</string>
+    <string name="quick_profiles">Hızlı Profiller</string>
+    <string name="profile_balanced">Dengeli</string>
+    <string name="profile_powersave">Tasarruf</string>
+    <string name="profile_performance">Performans</string>
+    <string name="cpu_section">CPU Kontrolü (8x Cortex-A53)</string>
+    <string name="cpu_governor">CPU Governor</string>
+    <string name="cpu_min_freq">Minimum Frekans</string>
+    <string name="cpu_max_freq">Maksimum Frekans</string>
+    <string name="cpu_userspace_freq">Sabit Hedef Frekans (Userspace)</string>
+    <string name="cpu_cores_range">Aktif Çekirdek Sınırı (HPS Min / Maks)</string>
+    <string name="cpu_interactive_title">Interactive Governor Ayarları</string>
+    <string name="gpu_section">GPU Kontrolü (Mali-T760)</string>
+    <string name="gpu_mode">GPU Çalışma Modu (Governor)</string>
+    <string name="gpu_freq_label">GPU Frekansı</string>
+    <string name="gpu_dvfs_period">DVFS Yoklama Süresi (ms)</string>
+    <string name="gpu_dvfs_thr_max">Üst Eşik (%)</string>
+    <string name="gpu_dvfs_thr_min">Alt Eşik (%)</string>
+    <string name="apply_on_boot">Açılışta Ayarları Otomatik Uygula</string>
+    <string name="apply_settings">Ayarları Uygula</string>
+    <string name="refresh">Yenile</string>
+    <string name="reset_defaults">Varsayılana Dön</string>
+</resources>

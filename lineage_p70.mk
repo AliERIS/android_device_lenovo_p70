@@ -20,6 +20,9 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 # Inherit from AOSP product configuration
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 
+# Enable early-boot insecure ADB for debugging on userdebug builds
+WITH_ADB_INSECURE := true
+
 # Inherit LineageOS mini phone configuration to fit 2048 MB /system partition
 $(call inherit-product, vendor/lineage/config/common_mini_phone.mk)
 
